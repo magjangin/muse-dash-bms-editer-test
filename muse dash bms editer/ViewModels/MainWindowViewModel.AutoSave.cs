@@ -199,10 +199,9 @@ public sealed partial class MainWindowViewModel
     // 창이 앞으로 올 때 한 번만 알린다. 같은 변경을 창을 오갈 때마다 묻지 않는다.
     public bool ShouldNotifyExternalChange()
     {
-        if (!HasExternalChange())
+        if (_fileStamp is not { } known || FileStampOf(CurrentFilePath) is not { } current || current == known)
             return false;
 
-        var current = FileStampOf(CurrentFilePath);
         if (current == _externalChangeNotified)
             return false;
 

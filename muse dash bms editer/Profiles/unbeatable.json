@@ -5,6 +5,11 @@
   "source": "UNBEATABLE custom mode / HwaSongLoader.cs — ChannelMap · TypeEncoding · BuildNotes",
   "note": "파일명에서 ' end' 를 떼어 종류(Hold/Double/Spam)를 정하고, 같은 레인·같은 종류가 나온 순서로 시작→끝을 짝짓습니다. ' end' 표식 자체는 짝을 정하지 않습니다. 채널 18은 노트가 아니라 방향 전환입니다.",
   "pathHints": [ "UNBEATABLE" ],
+  "downmix": {
+    "source": "UNBEATABLE custom mode / HwaSongLoader.cs — ChannelMap (채널 18은 방향 전환이라 제외)",
+    "ground": [ "16", "11", "12" ],
+    "air": [ "13", "14", "15" ]
+  },
   "holdRules": [
     {
       "kind": "Hold",

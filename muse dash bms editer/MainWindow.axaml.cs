@@ -42,12 +42,14 @@ public partial class MainWindow : Window
 
                 if (_boundVm is not null)
                 {
+                    App.ClearEmergencySave(_boundVm.EmergencySave);
                     _boundVm.PropertyChanged -= OnViewModelPropertyChanged;
                     _boundVm.ScrollToRatioRequested -= ScrollEditorToRatio;
                     _boundVm.UserMessageRequested -= OnUserMessageRequested;
                     _boundVm = null;
                 }
 
+                VideoPreview.Dispose();
                 (DataContext as IDisposable)?.Dispose();
             };
             EditorSurface.PointerCaptureLost += OnEditorSurfacePointerCaptureLost;
@@ -106,8 +108,23 @@ public partial class MainWindow : Window
             }
         }
 
-        private async void OnUserMessageRequested(string message) =>
-            await ConfirmWindow.ShowMessageAsync(this, message, "알림");
+        private bool _isShowingMessageDialog;
+
+        private async void OnUserMessageRequested(string message)
+        {
+            if (_isShowingMessageDialog || !IsVisible)
+                return;
+
+            _isShowingMessageDialog = true;
+            try
+            {
+                await ConfirmWindow.ShowMessageAsync(this, message, "알림");
+            }
+            finally
+            {
+                _isShowingMessageDialog = false;
+            }
+        }
 
         // 창을 닫을 때 저장 안 한 작업이 사라지지 않게 막는다.
         //

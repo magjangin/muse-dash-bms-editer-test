@@ -119,6 +119,21 @@ public sealed partial class MainWindowViewModel
         VideoFileName = Path.GetFileName(filePath);
     }
 
+    public void ClearAudio()
+    {
+        _oggLoadGeneration++;
+        IsLoadingOgg = false;
+        StopPlayback(resetCursor: true);
+        _audioPlayer?.Dispose();
+        _audioPlayer = null;
+        OggFileName = null;
+        OggPeaks = null;
+        OggOnsets = null;
+        AutoBpmText = AutoBpmNoAudioText;
+        SetAudioAttacks([]);
+        OggDurationSeconds = 0;
+    }
+
     public void ClearVideo()
     {
         VideoFilePath = null;
@@ -132,17 +147,7 @@ public sealed partial class MainWindowViewModel
             return;
 
         // 재생 중이던 배경 음원과 진행 중인 OGG 로딩을 먼저 정리한다.
-        _oggLoadGeneration++;
-        IsLoadingOgg = false;
-        StopPlayback(resetCursor: true);
-        _audioPlayer?.Dispose();
-        _audioPlayer = null;
-        OggFileName = null;
-        OggPeaks = null;
-        OggOnsets = null;
-        AutoBpmText = AutoBpmNoAudioText;
-        SetAudioAttacks([]);
-        OggDurationSeconds = 0;
+        ClearAudio();
         ClearVideo();
 
         // 곡 길이가 0이 된 뒤에 초기화해야 UpdateMeasureCountFromAudio가 덮어쓰지 않는다.
@@ -154,25 +159,30 @@ public sealed partial class MainWindowViewModel
     }
 
     // 차트/키음/헤더 등 문서 상태를 초기 상태로 되돌린다. (배경 음원·비디오는 대상 아님)
-    private void ResetDocumentState()
+    private void ResetDocumentState(bool notify = true)
     {
         Chart.Clear();
         WavList.Clear();
         SelectedWavItem = null;
         _selectedNotes.Clear();
-        NotifySelectionChanged();
+        if (notify)
+            NotifySelectionChanged();
 
         PullHeaderFromChart();
-        InvalidateTimeline();
+        if (notify)
+            InvalidateTimeline();
         MeasureCount = Chart.MeasureCount;
         CurrentFilePath = null;
         DocumentEncoding = new UTF8Encoding(false);
 
-        NotifyNotesChanged();
-        OnPropertyChanged(nameof(SelectedNotes));
+        if (notify)
+        {
+            NotifyNotesChanged();
+            OnPropertyChanged(nameof(SelectedNotes));
 
-        // 빈 문서에서 이전 문서의 편집으로 거슬러 올라가면 안 된다.
-        ResetEditHistory();
+            // 빈 문서에서 이전 문서의 편집으로 거슬러 올라가면 안 된다.
+            ResetEditHistory();
+        }
 
         // 앞 문서는 버리기로 확인을 받은 뒤에만 여기에 온다. 그 자동 저장도 같이 지운다.
         AutoSave?.DiscardCurrent();
@@ -180,8 +190,11 @@ public sealed partial class MainWindowViewModel
         _fileStamp = null;
         _externalChangeNotified = null;
 
-        // 방금 비운 직후는 "고친 것 없음"이다. 위 알림들이 세운 표시를 여기서 내린다.
-        MarkClean();
+        if (notify)
+        {
+            // 방금 비운 직후는 "고친 것 없음"이다. 위 알림들이 세운 표시를 여기서 내린다.
+            MarkClean();
+        }
     }
 
     // Chart.Header 의 값을 화면에 묶인 프로퍼티로 옮긴다.
@@ -257,7 +270,7 @@ public sealed partial class MainWindowViewModel
         _suppressWavCollectionSideEffects = true;
         try
         {
-            ResetDocumentState();
+            ResetDocumentState(notify: false);
 
             // 노트·보존줄·마디길이·BPM 변화·키음표 등 차트 안의 모든 컬렉션이 여기서 한꺼번에 옮겨진다.
             Chart.ReplaceContentWith(parsed.Chart);
@@ -289,8 +302,17 @@ public sealed partial class MainWindowViewModel
         CurrentFilePath = currentFilePath;
         LastErrorMessage = null;
 
-        // UI 렌더링 강제 업데이트 유도 (홀드 재계산 포함, 1회만 수행)
-        NotifyNotesChanged();
+        // UI 렌더링 강제 업데이트 유도 (홀드 재계산 포함, 1회만 수행) — 직후 ResetEditHistory 가 바닥을 새로 잡으므로 중복 스냅샷은 생략한다.
+        _isRestoringHistory = true;
+        try
+        {
+            NotifySelectionChanged();
+            NotifyNotesChanged();
+        }
+        finally
+        {
+            _isRestoringHistory = false;
+        }
 
         // 방금 읽어온 이 상태가 되돌리기의 바닥이다. 여기보다 더 거슬러 올라가면
         // 이전 문서의 노트가 튀어나온다.
@@ -327,7 +349,7 @@ public sealed partial class MainWindowViewModel
 
         try
         {
-            strict.GetBytes(content);
+            _ = strict.GetByteCount(content);
             return true;
         }
         catch (EncoderFallbackException)

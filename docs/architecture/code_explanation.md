@@ -179,13 +179,22 @@
 | :--- | :--- |
 | **[Program.cs](../../muse%20dash%20bms%20editer/Program.cs)** | Avalonia 앱을 띄웁니다. 처리되지 않은 예외는 `%LocalAppData%\muse dash bms editer\logs\` 에 남깁니다(`Services/CrashLog.cs`, 최근 20개만 남기고 오래된 `crash-*.log` 는 지웁니다). **단일 인스턴스**: 이름 있는 뮤텍스(`Local\MuseDashBmsEditer_SingleInstance`)로 이미 떠 있는 창을 찾고, 있으면 명령줄 차트 경로를 세션별 이름 있는 파이프(`MuseDashBmsEditer_IpcPipe_{SessionId}`)로 넘기고 종료합니다. 받은 쪽은 `App.RaiseExternalOpenRequested` 로 차트를 엽니다. |
 | **[App.axaml / .cs](../../muse%20dash%20bms%20editer/App.axaml)** | Fluent 테마를 걸고 메인 창을 만듭니다. |
-| **[personal.pubxml](../../muse%20dash%20bms%20editer/Properties/PublishProfiles/personal.pubxml) · [release.pubxml](../../muse%20dash%20bms%20editer/Properties/PublishProfiles/release.pubxml)** | 1번 개인용(`muse dash 1 bms editer 1.exe`, 에셋 내장) · 2번 릴리즈용(`muse dash 1 bms editer 2.exe`, 에셋 분리) 단일 exe 배포 프로필입니다. (`win-x64.pubxml` 은 구버전 범용 프로필) |
+| **[personal.pubxml](../../muse%20dash%20bms%20editer/Properties/PublishProfiles/personal.pubxml) · [release.pubxml](../../muse%20dash%20bms%20editer/Properties/PublishProfiles/release.pubxml)** | 1번 개인용(`muse dash 1 bms editer 1.exe`, 에셋 내장) · 2번 릴리즈용(`muse dash 1 bms editer 2.exe`, 에셋 분리) 단일 exe 배포 프로필입니다. |
+
+---
+
+## 🐍 6-1. CLI 보조 유틸리티 (`tools/`)
+
+| 파일명 | 역할 |
+| :--- | :--- |
+| **[downmix_variety_master.py](../../tools/downmix_variety_master.py)** | 건반 BMS(식스타 게이트 등)를 뮤즈 대시 2레인(`hwa2.bms`)으로 변환하는 오가닉 다운믹스 CLI입니다. 프레이즈 클러스터링, 롱스팬 섹션 테마, 보스 연출, 클라이맥스 씬 전환, 1920 초과 마디 분할을 지원합니다. |
+| **[convert_circle_cover.py](../../tools/convert_circle_cover.py)** | 곡 폴더의 `cover.png` 를 `cover_orig.png` 로 백업한 뒤 중앙 1:1 크롭 및 4배 슈퍼샘플링 원형 마스크를 원자적으로 적용하는 Python CLI입니다. |
 
 ---
 
 ## 🧪 7. 테스트 (`muse dash bms editer.Tests/`)
 
-xUnit + Avalonia Headless 입니다. 헤드리스 창은 디스패처 스레드 하나를 공유하므로 병렬 실행을 끕니다(`AssemblyInfo.cs`).
+xUnit + Avalonia Headless 입니다(**537개** 테스트, v0.2.3 기준). 헤드리스 창은 디스패처 스레드 하나를 공유하므로 병렬 실행을 끕니다(`AssemblyInfo.cs`, `HeadlessAppFixture.cs`, `HoldTestSupport.cs`).
 
 | 묶음 | 파일 |
 | :--- | :--- |
@@ -198,7 +207,7 @@ xUnit + Avalonia Headless 입니다. 헤드리스 창은 디스패처 스레드 
 | 노트 그림 · 씬 · 속도 · 필터 | `NoteIconTests` · `NoteIconImporterTests` · `NoteSpeedTests` · `SceneConvertTests` · `WavSearchTests` |
 | 다운믹스 | `DownmixTests` · `DownmixRealChartTests` |
 | 창 · 보조 창 | `WindowSmokeTests` · `UndoUiSmokeTests` · `ControlPanelTests` · `LoadPerformanceTests` |
-| 오디오 · 내성 · 기타 | `KeySoundPlayerTests` · `PlaybackSpeedAndKeySoundTests` · `FolderMediaTests` · `AuditResilienceTests` · `AuditV017Tests` · `AuditV018Tests` · `AuditV019Tests` · `AuditV020Tests` · `AuditV021Tests` |
+| 오디오 · 내성 · 기타 | `KeySoundPlayerTests` · `PlaybackSpeedAndKeySoundTests` · `FolderMediaTests` · `AuditResilienceTests` · `AuditV017Tests` · `AuditV018Tests` · `AuditV019Tests` · `AuditV020Tests` · `AuditV021Tests` · `AuditV023Tests` |
 
-> `DownmixRealChartTests` 와 `DownmixTests` · `HoldPairingTests` 의 "실제 차트" 테스트는 이 개발 PC 의 게임 폴더(`H:\…`)를 읽습니다.
+> `DownmixRealChartTests`, `DownmixTests`, `HoldPairingTests`, `NoteIconImporterTests` 의 "실제 차트/에셋" 테스트는 이 개발 PC 의 게임 폴더(`H:\…`)를 읽습니다.
 > 폴더가 없는 PC 에서는 한 줄만 남기고 **통과로** 끝납니다(건너뜀으로 세지 않습니다).

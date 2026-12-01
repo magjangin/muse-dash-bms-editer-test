@@ -129,6 +129,33 @@ public static partial class BmsParser
             // 데이터 줄(#00111:...)은 2단계 몫이다. 헤더 정규식 열 개를 줄마다 헛돌리지 않는다.
             if (line.Length > 1 && char.IsAsciiDigit(line[1])) continue;
 
+            // 95% 이상을 차지하는 #WAV 줄을 가장 먼저 검사해 헤더 판별 비용을 줄인다.
+            var wavMatch = WavRegex().Match(line);
+            if (wavMatch.Success)
+            {
+                var key = wavMatch.Groups[1].Value.ToUpperInvariant();
+                var wavFile = wavMatch.Groups[2].Value.Trim();
+
+                if (key.Length == 3)
+                {
+                    has3DigitWav = true;
+                }
+
+                var absoluteWavPath = ResolveMediaPath(directory, wavFile, mediaPathIndex, out var pathGuessed, out var fileExists);
+                chart.WavTable[key] = absoluteWavPath;
+
+                var item = new BmsWavItem
+                {
+                    Key = key,
+                    FilePath = absoluteWavPath,
+                    SourceText = wavFile,
+                    IsPathGuessed = pathGuessed,
+                };
+                item.SeedFileExists(fileExists);
+                wavItems.Add(item);
+                continue;
+            }
+
             var titleMatch = TitleRegex().Match(line);
             if (titleMatch.Success)
             {
@@ -202,30 +229,6 @@ public static partial class BmsParser
                 if (double.TryParse(audioOffsetMatch.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var tempOffset)
                     && double.IsFinite(tempOffset))
                     chart.Header.AudioOffsetMs = tempOffset;
-                continue;
-            }
-
-            var wavMatch = WavRegex().Match(line);
-            if (wavMatch.Success)
-            {
-                var key = wavMatch.Groups[1].Value.ToUpperInvariant();
-                var wavFile = wavMatch.Groups[2].Value.Trim();
-
-                if (key.Length == 3)
-                {
-                    has3DigitWav = true;
-                }
-
-                var absoluteWavPath = ResolveMediaPath(directory, wavFile, mediaPathIndex, out var pathGuessed);
-                chart.WavTable[key] = absoluteWavPath;
-
-                wavItems.Add(new BmsWavItem
-                {
-                    Key = key,
-                    FilePath = absoluteWavPath,
-                    SourceText = wavFile,
-                    IsPathGuessed = pathGuessed,
-                });
             }
         }
 
@@ -279,15 +282,15 @@ public static partial class BmsParser
                 }
 
                 // 데이터 줄도 아니고 1단계에서 읽어간 헤더도 아니면 에디터가 모르는 줄이다.
-                // 저장할 때 그대로 되돌려 놓으려고 원문을 보관한다.
+                // 조건 분기(#IF~#ENDIF) 안의 확장 줄은 분기 소속을 유지해 호이스팅을 막는다.
                 if (!IsConsumedHeader(line))
                 {
                     chart.PreservedLines.Add(new BmsRawLine
                     {
                         Text = line,
-                        Measure = -1,
+                        Measure = currentBranchId > 0 ? currentMeasure : -1,
                         Order = lineIndex,
-                        BranchId = 0,
+                        BranchId = currentBranchId,
                     });
                 }
                 continue;
@@ -428,15 +431,15 @@ public static partial class BmsParser
     // 1단계에서 이미 읽어간(= 저장할 때 에디터가 새로 써주는) 헤더인지 판별한다.
     // 여기서 false 인 줄만 원문 보관 대상이 된다.
     private static bool IsConsumedHeader(string line) =>
-        TitleRegex().IsMatch(line)
+        WavRegex().IsMatch(line)
+        || TitleRegex().IsMatch(line)
         || ArtistRegex().IsMatch(line)
         || BpmRegex().IsMatch(line)
         || GenreRegex().IsMatch(line)
         || PlayerRegex().IsMatch(line)
         || RankRegex().IsMatch(line)
         || PlayLevelRegex().IsMatch(line)
-        || AudioOffsetRegex().IsMatch(line)
-        || WavRegex().IsMatch(line);
+        || AudioOffsetRegex().IsMatch(line);
 
     // 시간축을 바꾸는 채널을 읽어 차트에 담는다.
     //
@@ -476,7 +479,7 @@ public static partial class BmsParser
         }
     }
 
-    // 데이터 줄을 두 자리씩 끊어 "마디 안 위치 + 코드"로 내놓는다. 빈 칸("00")은 건너뛴다.
+    // 데이터 줄을 두 자리씩 끊어 "마디 안 위치 + 코드"로 내놓는다. 빈 칸("00")은 할당 없이 건너뛴다.
     private static IEnumerable<(double Position, string Code)> EnumerateSlots(string data)
     {
         var count = data.Length / 2;
@@ -485,11 +488,11 @@ public static partial class BmsParser
 
         for (var i = 0; i < count; i++)
         {
-            var code = data.Substring(i * 2, 2).ToUpperInvariant();
-            if (code == "00")
+            var offset = i * 2;
+            if (data[offset] == '0' && data[offset + 1] == '0')
                 continue;
 
-            yield return ((double)i / count, code);
+            yield return ((double)i / count, data.Substring(offset, 2).ToUpperInvariant());
         }
     }
 
@@ -503,20 +506,26 @@ public static partial class BmsParser
 
         if (dataStr.Length % 6 == 0)
         {
+            var span = dataStr.AsSpan();
+            var lookup = wavTable.GetAlternateLookup<ReadOnlySpan<char>>();
             var matchCount2 = 0;
             var matchCount3 = 0;
 
-            for (var i = 0; i < dataStr.Length; i += 2)
+            for (var i = 0; i < span.Length; i += 2)
             {
-                var k = dataStr.Substring(i, 2).ToUpperInvariant();
-                if (k != "00" && wavTable.ContainsKey(k))
+                if (span[i] == '0' && span[i + 1] == '0')
+                    continue;
+
+                if (lookup.ContainsKey(span.Slice(i, 2)))
                     matchCount2++;
             }
 
-            for (var i = 0; i < dataStr.Length; i += 3)
+            for (var i = 0; i < span.Length; i += 3)
             {
-                var k = dataStr.Substring(i, 3).ToUpperInvariant();
-                if (k != "000" && wavTable.ContainsKey(k))
+                if (span[i] == '0' && span[i + 1] == '0' && span[i + 2] == '0')
+                    continue;
+
+                if (lookup.ContainsKey(span.Slice(i, 3)))
                     matchCount3++;
             }
 
@@ -538,6 +547,8 @@ public static partial class BmsParser
         if (!Directory.Exists(directory))
             return index;
 
+        var normalizedDirectory = Path.TrimEndingDirectorySeparator(directory);
+
         // 권한 없는 폴더(드라이브 맨 위의 System Volume Information 등) 하나 때문에 차트를 못 열면 안 된다.
         // 깊이와 개수도 막아 둔다. 드라이브 맨 위에 둔 차트를 열면 디스크 전체를 훑게 된다.
         var options = new EnumerationOptions
@@ -555,7 +566,7 @@ public static partial class BmsParser
                 break;
 
             var fileName = Path.GetFileName(path);
-            var isTopLevel = string.Equals(Path.GetDirectoryName(path), directory, StringComparison.OrdinalIgnoreCase);
+            var isTopLevel = string.Equals(Path.GetDirectoryName(path), normalizedDirectory, StringComparison.OrdinalIgnoreCase);
             if (!index.ContainsKey(fileName) || isTopLevel)
                 index[fileName] = path;
         }
@@ -566,23 +577,31 @@ public static partial class BmsParser
     // guessed: 적힌 자리에 파일이 없어서 같은 이름을 하위 폴더에서 찾아 붙였는지.
     // 부르는 쪽이 이 결과를 저장 파일에 박지 않도록 구분해서 알려준다.
     private static string ResolveMediaPath(
-        string baseDirectory, string mediaPath, Lazy<Dictionary<string, string>> fileNameIndex, out bool guessed)
+        string baseDirectory, string mediaPath, Lazy<Dictionary<string, string>> fileNameIndex, out bool guessed, out bool fileExists)
     {
         guessed = false;
+        fileExists = false;
 
         try
         {
             if (Path.IsPathRooted(mediaPath))
+            {
+                fileExists = File.Exists(mediaPath);
                 return mediaPath;
+            }
 
             var directPath = Path.GetFullPath(Path.Combine(baseDirectory, mediaPath));
             if (File.Exists(directPath))
+            {
+                fileExists = true;
                 return directPath;
+            }
 
             var fileName = Path.GetFileName(mediaPath);
             if (!string.IsNullOrEmpty(fileName) && fileNameIndex.Value.TryGetValue(fileName, out var indexedPath))
             {
                 guessed = true;
+                fileExists = true;
                 return indexedPath;
             }
 
@@ -815,7 +834,7 @@ public static partial class BmsParser
                 if (fileNameIndex.Value.ContainsKey(Path.GetFileName(mediaPath)))
                     found++;
             }
-            catch (ArgumentException)
+            catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
             {
                 // 깨진 파일명에 경로로 못 쓰는 글자가 섞인 경우. 못 찾은 것으로 친다.
             }

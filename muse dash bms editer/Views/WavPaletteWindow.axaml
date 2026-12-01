@@ -157,7 +157,7 @@
                          Classes.vmedium="{Binding IsMediumMode}"
                          Classes.vlarge="{Binding IsLargeMode}"
                          Classes.vxlarge="{Binding IsExtraLargeMode}"
-                         ItemsSource="{Binding Items}"
+                         ItemsSource="{Binding IconItems}"
                          SelectedItem="{Binding SelectedWavItem}"
                          IsVisible="{Binding ShowIconView}"
                          Background="Transparent"
@@ -182,7 +182,7 @@
 
                 <!-- 목록 보기 -->
                 <ListBox Classes="rows"
-                         ItemsSource="{Binding Items}"
+                         ItemsSource="{Binding ListItems}"
                          SelectedItem="{Binding SelectedWavItem}"
                          IsVisible="{Binding ShowListView}"
                          Background="Transparent"

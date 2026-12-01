@@ -39,7 +39,8 @@ public sealed class AuditV021Tests
         Assert.True(timeline.HasBpmChanges);
 
         var sec = timeline.SecondsAt(1.0);
-        Assert.True(sec > 0);
+        // 0~0.5 마디(120 BPM) = 1.0초 + 0.5~1.0 마디(240 BPM) = 0.5초 => 총 1.5초
+        Assert.Equal(1.5, sec, precision: 6);
     }
 
     // ── BmsChart: WavTable 및 BpmTable 대소문자 무시 사전 검증 ───────────────────────
