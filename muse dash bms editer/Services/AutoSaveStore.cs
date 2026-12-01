@@ -119,10 +119,18 @@ public sealed class AutoSaveStore : IDisposable
             if (_disposed)
                 return;
 
+            // 새 세션 락을 먼저 잡은 뒤에 이전 세션을 정리해 실패 시 상태가 꼬이지 않게 한다.
+            Directory.CreateDirectory(entry.Folder);
+            var newLock = new FileStream(
+                Path.Combine(entry.Folder, LockFileName), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+
+            var oldSessionId = _sessionId;
             ReleaseSessionLock();
-            TryDeleteDirectory(Path.Combine(AutoSaveRoot, _sessionId));
+            _sessionLock = newLock;
             _sessionId = entry.Id;
-            EnsureSessionLock(entry.Folder);
+
+            if (!string.Equals(oldSessionId, entry.Id, StringComparison.Ordinal))
+                TryDeleteDirectory(Path.Combine(AutoSaveRoot, oldSessionId));
         }
     }
 
@@ -154,7 +162,15 @@ public sealed class AutoSaveStore : IDisposable
     public void Delete(AutoSaveEntry entry)
     {
         lock (_gate)
+        {
+            if (string.Equals(entry.Id, _sessionId, StringComparison.Ordinal))
+            {
+                DiscardCurrent();
+                return;
+            }
+
             TryDeleteDirectory(entry.Folder);
+        }
     }
 
     // 저장으로 덮어쓰기 직전의 파일을 세대별로 남긴다. 곡 폴더는 .bak 하나로 깨끗하게 둔다.
@@ -233,6 +249,7 @@ public sealed class AutoSaveStore : IDisposable
 
         try
         {
+            EnsureNotReadOnly(path);
             using var probe = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
             return false;
         }

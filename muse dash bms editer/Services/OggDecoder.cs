@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.InteropServices;
 using NVorbis;
 
 namespace bms_editer.Services;
@@ -41,20 +42,30 @@ public static class OggDecoder
         int samplesRead;
         while ((samplesRead = reader.ReadSamples(floatBuffer, 0, floatBuffer.Length)) > 0)
         {
-            var needed = byteOffset + (samplesRead * sizeof(short));
+            var neededLong = (long)byteOffset + ((long)samplesRead * sizeof(short));
+            if (neededLong > int.MaxValue - 16)
+                throw new InvalidOperationException("디코딩된 OGG 크기가 허용 한도를 넘었습니다.");
+
+            var needed = (int)neededLong;
 
             // granule 값이 어긋난 파일에서 디코더가 예상보다 더 내보내는 일이 실제로 있다.
             // 예전에는 고정 크기 배열에 bytes[byteOffset++] 로 그냥 써서
             // IndexOutOfRangeException 이 났고, LoadOgg 가 삼켜 "로드 실패"로만 보였다.
             if (needed > bytes.Length)
-                Array.Resize(ref bytes, Math.Max(needed, bytes.Length * 2));
+            {
+                var doubled = (long)bytes.Length * 2;
+                var newLength = (int)Math.Min(int.MaxValue - 16, Math.Max(neededLong, doubled));
+                Array.Resize(ref bytes, newLength);
+            }
 
+            var dst = MemoryMarshal.Cast<byte, short>(bytes.AsSpan(byteOffset, samplesRead * sizeof(short)));
             for (var i = 0; i < samplesRead; i++)
             {
-                var sample = (short)(Math.Clamp(floatBuffer[i], -1f, 1f) * short.MaxValue);
-                bytes[byteOffset++] = (byte)(sample & 0xff);
-                bytes[byteOffset++] = (byte)((sample >> 8) & 0xff);
+                var raw = floatBuffer[i];
+                var safe = float.IsFinite(raw) ? Math.Clamp(raw, -1f, 1f) : 0f;
+                dst[i] = (short)(safe * short.MaxValue);
             }
+            byteOffset += samplesRead * sizeof(short);
         }
 
         // 예상보다 적게 나왔으면 남는 꼬리를 잘라낸다. 안 자르면 곡 끝에 무음이 붙는다.

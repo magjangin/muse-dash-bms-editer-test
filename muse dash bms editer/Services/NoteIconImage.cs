@@ -16,16 +16,19 @@ internal static class NoteIconImage
     public static Bitmap? Prepare(Bitmap source, bool bodyOnly = false)
     {
         var size = source.PixelSize;
-        using var bitmap = new WriteableBitmap(size, new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul);
-        byte[] pixels;
-        int stride;
+        if (size.Width <= 0 || size.Height <= 0)
+            return null;
 
-        using (var frame = bitmap.Lock())
+        var stride = size.Width * 4;
+        var pixels = new byte[stride * size.Height];
+        var handle = GCHandle.Alloc(pixels, GCHandleType.Pinned);
+        try
         {
-            source.CopyPixels(new PixelRect(size), frame.Address, frame.RowBytes * size.Height, frame.RowBytes);
-            stride = frame.RowBytes;
-            pixels = new byte[stride * size.Height];
-            Marshal.Copy(frame.Address, pixels, 0, pixels.Length);
+            source.CopyPixels(new PixelRect(size), handle.AddrOfPinnedObject(), pixels.Length, stride);
+        }
+        finally
+        {
+            handle.Free();
         }
 
         var cleaned = NoteIconPixels.Clean(pixels, size.Width, size.Height, stride, bodyOnly);
@@ -73,49 +76,51 @@ public static class NoteIconPixels
             return null;
 
         var alpha = new byte[width * height];
-        var colors = new byte[width * height * 4];
-
         for (var y = 0; y < height; y++)
         {
+            var rowStart = y * stride;
+            var alphaRow = y * width;
             for (var x = 0; x < width; x++)
-            {
-                var source = (y * stride) + (x * 4);
-                var a = bgra[source + 3];
-                var index = (y * width) + x;
-                alpha[index] = a;
-                if (a == 0)
-                    continue;
-
-                // premultiplied → 원래 색. 그림자 색을 찾으려면 원래 색이 필요하다.
-                colors[(index * 4) + 0] = Unpremultiply(bgra[source + 0], a);
-                colors[(index * 4) + 1] = Unpremultiply(bgra[source + 1], a);
-                colors[(index * 4) + 2] = Unpremultiply(bgra[source + 2], a);
-            }
+                alpha[alphaRow + x] = bgra[rowStart + (x * 4) + 3];
         }
 
-        var shadow = FindShadowColor(alpha, colors);
+        var shadow = FindShadowColor(bgra, width, height, stride, alpha);
+        var fringeStartY = height * 0.75;
 
         for (var y = 0; y < height; y++)
         {
+            var rowStart = y * stride;
+            var alphaRow = y * width;
+            var inFringeBand = y >= fringeStartY;
+
             for (var x = 0; x < width; x++)
             {
-                var index = (y * width) + x;
+                var index = alphaRow + x;
                 var a = alpha[index];
                 if (a == 0)
                     continue;
 
-                var b = colors[(index * 4) + 0];
-                var g = colors[(index * 4) + 1];
-                var r = colors[(index * 4) + 2];
+                // 불투명 픽셀은 그림자/가장자리 조건에 걸리지 않으므로 나눗셈(Unpremultiply)을 생략한다.
+                if (a == 255)
+                    continue;
+
+                var needShadowCheck = shadow is not null && a <= ShadowMaxAlpha;
+                if (!needShadowCheck && !inFringeBand)
+                    continue;
+
+                var source = rowStart + (x * 4);
+                var b = Unpremultiply(bgra[source + 0], a);
+                var g = Unpremultiply(bgra[source + 1], a);
+                var r = Unpremultiply(bgra[source + 2], a);
 
                 // 알파가 작을수록 원래 색을 되살리는 오차가 커서, 그만큼 넉넉하게 같은 색으로 본다.
-                var isShadow = shadow is { } found
-                    && a <= ShadowMaxAlpha
+                var isShadow = needShadowCheck
+                    && shadow is { } found
                     && Math.Max(Math.Abs(b - found.B), Math.Max(Math.Abs(g - found.G), Math.Abs(r - found.R)))
                         <= 12 + (600 / a);
 
                 // 그림자 가장자리는 안티앨리어싱으로 반투명 어두운 점이 남는다. 아래쪽에서만 걷어낸다.
-                var isShadowFringe = y >= height * 0.75 && a < 255 && g < 100 && r < 150 && b < 150;
+                var isShadowFringe = inFringeBand && g < 100 && r < 150 && b < 150;
 
                 if (isShadow || isShadowFringe)
                     alpha[index] = 0;
@@ -411,29 +416,42 @@ public static class NoteIconPixels
     }
 
     // 반투명 픽셀 중 가장 많이 나오는 색(원래 색). 충분히 많지 않으면 그림자가 없다고 본다.
-    private static (int B, int G, int R)? FindShadowColor(byte[] alpha, byte[] colors)
+    private static (int B, int G, int R)? FindShadowColor(byte[] bgra, int width, int height, int stride, byte[] alpha)
     {
-        var counts = new Dictionary<(int, int, int, int), int>();
-        var best = ((0, 0, 0, 0), 0);
+        var counts = new Dictionary<int, int>();
+        var bestKey = 0;
+        var bestCount = 0;
 
-        for (var index = 0; index < alpha.Length; index++)
+        for (var y = 0; y < height; y++)
         {
-            var a = alpha[index];
-            if (a == 0 || a > ShadowMaxAlpha)
-                continue;
+            var rowStart = y * stride;
+            var alphaRow = y * width;
+            for (var x = 0; x < width; x++)
+            {
+                var a = alpha[alphaRow + x];
+                if (a == 0 || a > ShadowMaxAlpha)
+                    continue;
 
-            var key = (colors[(index * 4) + 0], colors[(index * 4) + 1], colors[(index * 4) + 2], a);
-            counts.TryGetValue(key, out var count);
-            counts[key] = ++count;
-            if (count > best.Item2)
-                best = (key, count);
+                var source = rowStart + (x * 4);
+                var b = Unpremultiply(bgra[source + 0], a);
+                var g = Unpremultiply(bgra[source + 1], a);
+                var r = Unpremultiply(bgra[source + 2], a);
+
+                var key = (a << 24) | (r << 16) | (g << 8) | b;
+                ref var count = ref CollectionsMarshal.GetValueRefOrAddDefault(counts, key, out _);
+                count++;
+                if (count > bestCount)
+                {
+                    bestKey = key;
+                    bestCount = count;
+                }
+            }
         }
 
-        if (best.Item2 < ShadowMinPixels)
+        if (bestCount < ShadowMinPixels)
             return null;
 
-        var (blue, green, red, _) = best.Item1;
-        return (blue, green, red);
+        return (bestKey & 0xff, (bestKey >> 8) & 0xff, (bestKey >> 16) & 0xff);
     }
 
     private static byte Unpremultiply(byte value, byte alpha) =>

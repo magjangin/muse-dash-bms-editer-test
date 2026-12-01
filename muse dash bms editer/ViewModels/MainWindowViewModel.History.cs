@@ -105,8 +105,11 @@ public sealed partial class MainWindowViewModel
 
     // 선택은 노트 참조가 아니라 **자리 번호**로 담는다. 되돌리면 노트가 복제본으로 바뀌어
     // 예전 참조는 어느 목록에도 없게 되기 때문이다.
-    private List<int> CurrentSelectionIndices()
+    private IReadOnlyList<int> CurrentSelectionIndices()
     {
+        if (_selectedNotes.Count == 0)
+            return Array.Empty<int>();
+
         var indexOf = GetNoteIndexes();
         var selected = new List<int>(_selectedNotes.Count);
         foreach (var note in _selectedNotes)
@@ -132,7 +135,7 @@ public sealed partial class MainWindowViewModel
         var selected = CurrentSelectionIndices();
 
         _wavSnapshotCache ??= WavList.Select(CloneWav).ToArray();
-        _wavTableSnapshotCache ??= new Dictionary<string, string>(Chart.WavTable);
+        _wavTableSnapshotCache ??= new Dictionary<string, string>(Chart.WavTable, StringComparer.OrdinalIgnoreCase);
 
         BmsChart? document = null;
         if (includeDocument)
@@ -183,6 +186,11 @@ public sealed partial class MainWindowViewModel
                 _suppressWavCollectionSideEffects = false;
             }
             InvalidateWavSnapshot();
+            if (restoreDocument)
+            {
+                _keySoundPlayer.ClearCache();
+                _keySoundPlayer.PreloadAsync(Chart.WavTable.Values);
+            }
             RefreshNoteIcons();
 
             // 키음 선택은 참조가 아니라 번호로 되살린다. 목록이 통째로 바뀌었으므로

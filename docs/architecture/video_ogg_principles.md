@@ -9,9 +9,9 @@
 비디오 프리뷰는 크로스 플랫폼 UI 프레임워크인 Avalonia UI 내에서 고성능 비디오 재생을 구현하기 위해 **Microsoft WebView2 (Chromium 기반 웹뷰)** 기술을 차용하고 있습니다.
 
 ### ① 네이티브 창 핸들 연동 및 경계 동기화
-- `VideoPreviewControl`은 컨트롤이 화면(Visual Tree)에 장착되는 시점에 TopLevel 윈도우의 플랫폼 핸들(Win32 Window Handle)을 획득합니다.
+- `VideoPreviewControl`은 비디오가 실제로 설정될 때(`LoadVideo` 또는 비디오를 켠 채 재부착할 때) **지연 초기화**로 TopLevel 윈도우의 플랫폼 핸들(Win32 Window Handle)을 획득합니다. 비디오가 없는 차트에서는 WebView2 프로세스를 띄우지 않습니다.
 - `CoreWebView2Environment`를 통해 웹뷰 컨트롤러(`CoreWebView2Controller`)를 생성한 후, 해당 윈도우 핸들에 차일드로 부착합니다.
-- 레이아웃이 갱신될 때마다(`OnLayoutUpdated`), 에디터 화면상의 컨트롤 좌표를 윈도우 핸들 기준 절대 좌표로 변환하고 **디스플레이 배율(DPI Scale)**을 반영하여 웹뷰 영역의 크기 및 가시성(`Bounds`, `IsVisible`)을 실시간 동기화합니다.
+- 레이아웃이 갱신될 때마다(`OnLayoutUpdated`, `EffectiveViewportChanged`), 에디터 화면상의 컨트롤 좌표를 윈도우 핸들 기준 절대 좌표로 변환하고 부모 스크롤 뷰포트와 교차한 영역만 잘라내며 **디스플레이 배율(DPI Scale)**을 반영하여 `Bounds` 및 `IsVisible`을 동기화합니다.
 
 ### ② CORS 및 로컬 파일 보안 정책 우회 (Virtual Host mapping)
 - 로컬 디바이스에 있는 대용량 비디오 파일을 웹 표준 보안 정책(CORS 등)을 우회하면서 고속으로 로드하기 위해 WebView2의 **가상 호스트 폴더 매핑 기능**을 사용합니다.

@@ -120,10 +120,16 @@ public static class GridFitAdvisor
     // audioOffsetSeconds: 음원을 타임라인에서 뒤로 미는 양. 음원 t 초는 타임라인 t + offset 초에 그려진다.
     public static Report Measure(IReadOnlyList<AudioAttack> attacks, ChartTimeline timeline, double audioOffsetSeconds)
     {
+        if (!double.IsFinite(audioOffsetSeconds))
+            return new Report(0, 0, Array.Empty<SectionShift>());
+
         var sums = new SortedDictionary<int, (double Re, double Im, double Weight, double UnitWeighted, int Count)>();
 
         foreach (var attack in attacks)
         {
+            if (!double.IsFinite(attack.Seconds) || !float.IsFinite(attack.Strength) || attack.Strength <= 0)
+                continue;
+
             var chartSeconds = attack.Seconds + audioOffsetSeconds;
             if (chartSeconds <= 0)
                 continue;

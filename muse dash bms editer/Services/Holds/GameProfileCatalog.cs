@@ -126,16 +126,62 @@ public sealed class GameProfileCatalog
             throw new FormatException($"{profile.Id}: holdRules 가 비어 있습니다.");
 
         profile.PathHints ??= new List<string>();
+        profile.Source ??= "";
+        profile.Note ??= "";
+
+        if (profile.Downmix is not null)
+        {
+            profile.Downmix.Source ??= "";
+            profile.Downmix.Ground ??= new List<string>();
+            profile.Downmix.Air ??= new List<string>();
+            profile.Downmix.Alternating ??= new List<string>();
+        }
+
+        if (profile.UidTable is { } uidTable)
+        {
+            uidTable.Pattern ??= "";
+            uidTable.PrefixTypes ??= new Dictionary<string, string>();
+            uidTable.TypeCodes ??= new Dictionary<string, string>();
+            uidTable.ResolvedWideCodes ??= new List<string>();
+            uidTable.ResolvedTypeCodes ??= new List<string>();
+            uidTable.FinalPrefixes ??= new Dictionary<string, string>();
+            uidTable.BlockingKeywords ??= new List<string>();
+            uidTable.BlockingType ??= "";
+            uidTable.NameFallbacks ??= new List<UidNameFallback>();
+            foreach (var fb in uidTable.NameFallbacks)
+            {
+                if (fb is null)
+                    continue;
+                fb.Keywords ??= new List<string>();
+                fb.UidPrefix ??= "";
+                fb.UidTypeCode ??= "";
+                fb.Type ??= "";
+            }
+        }
 
         foreach (var rule in profile.HoldRules)
         {
             if (rule is null)
                 throw new FormatException($"{profile.Id}: holdRules 에 빈 항목이 있습니다.");
 
+            rule.Kind = string.IsNullOrWhiteSpace(rule.Kind) ? "Hold" : rule.Kind;
+            rule.Channels ??= new List<string>();
+            rule.OrphanHeadOutcome ??= "";
+            rule.OrphanTailOutcome ??= "";
+
             if (rule.Role is null)
                 throw new FormatException($"{profile.Id}/{rule.Kind}: role 이 없습니다.");
 
             var role = rule.Role;
+            role.HeadKeys ??= new List<string>();
+            role.TailKeys ??= new List<string>();
+            role.RequiredKeyword ??= "";
+            role.HeadKeywords ??= new List<string>();
+            role.TailKeywords ??= new List<string>();
+            role.BaseNames ??= new List<string>();
+            role.StripSuffixes ??= new List<string>();
+            role.HeadLabels ??= new List<string>();
+            role.TailLabels ??= new List<string>();
             var where = $"{profile.Id}/{rule.Kind}";
 
             switch (role.Type)
@@ -179,12 +225,14 @@ public sealed class GameProfileCatalog
     //
     // 실제 게임 차트는 게임 폴더 아래 hwa\<곡>\hwa2.bms 에 있어서, 곡 폴더가 아니라
     // 그 위의 게임 폴더 이름이 단서가 된다. 여러 힌트가 걸리면 긴 힌트(더 구체적인 이름)를 따른다.
+    private static readonly char[] PathSeparators = ['\\', '/'];
+
     public GameProfile? DetectFromPath(string? filePath)
     {
         if (string.IsNullOrWhiteSpace(filePath))
             return null;
 
-        var segments = filePath.Split(new[] { '\\', '/' }, StringSplitOptions.RemoveEmptyEntries);
+        var segments = filePath.Split(PathSeparators, StringSplitOptions.RemoveEmptyEntries);
 
         for (var i = segments.Length - 2; i >= 0; i--)
         {

@@ -50,7 +50,7 @@ public static class PreciseBpmDetector
         var total = 0.0;
         foreach (var value in onsets)
             total += value;
-        if (total <= 0)
+        if (!double.IsFinite(total) || total <= 0)
             return 0.0;
 
         var coarseCount = (int)Math.Floor((MaxBpm - MinBpm) / CoarseStep) + 1;
@@ -79,21 +79,34 @@ public static class PreciseBpmDetector
         return Math.Clamp(center - FineSpan + (bestFine * FineStep), MinBpm, MaxBpm);
     }
 
-    private static double Score(float[] onsets, double bpm) =>
-        Magnitude(onsets, bpm) + (0.5 * Magnitude(onsets, bpm * 2)) + (0.25 * Magnitude(onsets, bpm * 4));
-
-    // |Σ o[n]·e^(-i·2π·(bpm/60)·n·hop)|. 회전자를 곱해 나가서 cos/sin 을 매번 부르지 않는다.
-    private static double Magnitude(float[] onsets, double bpm)
+    // |Σ o[n]·e^(-i·2π·(bpm/60)·n·hop)| 를 1x·2x·4x 에 대해 한 번의 순회로 계산한다.
+    // 배각 공식으로 2x·4x 회전자를 도출하고 o[n] == 0 구간은 곱셈·누적을 건너뛴다.
+    private static double Score(float[] onsets, double bpm)
     {
         var step = -2.0 * Math.PI * (bpm / 60.0) * HopSeconds;
         var stepCos = Math.Cos(step);
         var stepSin = Math.Sin(step);
-        double rotCos = 1, rotSin = 0, re = 0, im = 0;
+        double rotCos = 1, rotSin = 0;
+        double re1 = 0, im1 = 0, re2 = 0, im2 = 0, re4 = 0, im4 = 0;
 
         for (var n = 0; n < onsets.Length; n++)
         {
-            re += onsets[n] * rotCos;
-            im += onsets[n] * rotSin;
+            double o = onsets[n];
+            if (o != 0.0)
+            {
+                re1 += o * rotCos;
+                im1 += o * rotSin;
+
+                var c2 = (rotCos * rotCos) - (rotSin * rotSin);
+                var s2 = 2.0 * rotCos * rotSin;
+                re2 += o * c2;
+                im2 += o * s2;
+
+                var c4 = (c2 * c2) - (s2 * s2);
+                var s4 = 2.0 * c2 * s2;
+                re4 += o * c4;
+                im4 += o * s4;
+            }
 
             var nextCos = (rotCos * stepCos) - (rotSin * stepSin);
             rotSin = (rotCos * stepSin) + (rotSin * stepCos);
@@ -111,7 +124,9 @@ public static class PreciseBpmDetector
             }
         }
 
-        return Math.Sqrt((re * re) + (im * im));
+        return Math.Sqrt((re1 * re1) + (im1 * im1))
+            + (0.5 * Math.Sqrt((re2 * re2) + (im2 * im2)))
+            + (0.25 * Math.Sqrt((re4 * re4) + (im4 * im4)));
     }
 
     // 5ms 칸마다 다섯 대역의 log 에너지 증가량 합(느린 변화는 뺌). 칸 i 는 [i·hop, (i+1)·hop) 구간이다.
@@ -129,51 +144,81 @@ public static class PreciseBpmDetector
             return [];
 
         var mono = new float[count * hop];
-        var pcm = data.Pcm16;
-        var stride = channels * sizeof(short);
+        var pcmSamples = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, short>(data.Pcm16.AsSpan());
+        var invScale = 1f / (32768f * channels);
         for (var i = 0; i < mono.Length; i++)
         {
             var sum = 0;
-            var offset = i * stride;
+            var offset = i * channels;
             for (var c = 0; c < channels; c++)
-                sum += (short)(pcm[offset + (c * 2)] | (pcm[offset + (c * 2) + 1] << 8));
-            mono[i] = sum / (32768f * channels);
+                sum += pcmSamples[offset + c];
+            mono[i] = sum * invScale;
         }
 
         var total = new double[count];
         Parallel.For(0, Bands.Length, () => new double[count], (b, _, local) =>
         {
             var (low, high) = Bands[b];
-            var sections = new System.Collections.Generic.List<Biquad>();
-            if (low is { } l)
-                sections.Add(MakeButterworth2(sampleRate, l, highPass: true));
-            if (high is { } h)
-                sections.Add(MakeButterworth2(sampleRate, h, highPass: false));
+            var hasLow = low is not null;
+            var hasHigh = high is not null;
+            var q0 = hasLow
+                ? MakeButterworth2(sampleRate, low!.Value, highPass: true)
+                : MakeButterworth2(sampleRate, high!.Value, highPass: false);
+            var q1 = (hasLow && hasHigh)
+                ? MakeButterworth2(sampleRate, high!.Value, highPass: false)
+                : default;
 
             var previous = double.NaN;
-            var states = new double[sections.Count * 2];
-            for (var frame = 0; frame < count; frame++)
+            double z00 = 0, z01 = 0, z10 = 0, z11 = 0;
+            var invHop = 1.0 / hop;
+
+            if (hasLow && hasHigh)
             {
-                var energy = 0.0;
-                for (var k = 0; k < hop; k++)
+                for (var frame = 0; frame < count; frame++)
                 {
-                    double value = mono[(frame * hop) + k];
-                    for (var s = 0; s < sections.Count; s++)
+                    var energy = 0.0;
+                    var baseIndex = frame * hop;
+                    for (var k = 0; k < hop; k++)
                     {
-                        var q = sections[s];
-                        var output = (q.B0 * value) + states[s * 2];
-                        states[s * 2] = (q.B1 * value) - (q.A1 * output) + states[(s * 2) + 1];
-                        states[(s * 2) + 1] = (q.B2 * value) - (q.A2 * output);
-                        value = output;
+                        double value = mono[baseIndex + k];
+                        var out0 = (q0.B0 * value) + z00;
+                        z00 = (q0.B1 * value) - (q0.A1 * out0) + z01;
+                        z01 = (q0.B2 * value) - (q0.A2 * out0);
+
+                        var out1 = (q1.B0 * out0) + z10;
+                        z10 = (q1.B1 * out0) - (q1.A1 * out1) + z11;
+                        z11 = (q1.B2 * out0) - (q1.A2 * out1);
+
+                        energy += out1 * out1;
                     }
 
-                    energy += value * value;
+                    var log = Math.Log((energy * invHop) + 1e-10);
+                    if (!double.IsNaN(previous))
+                        local[frame] += Math.Max(0.0, log - previous);
+                    previous = log;
                 }
+            }
+            else
+            {
+                for (var frame = 0; frame < count; frame++)
+                {
+                    var energy = 0.0;
+                    var baseIndex = frame * hop;
+                    for (var k = 0; k < hop; k++)
+                    {
+                        double value = mono[baseIndex + k];
+                        var out0 = (q0.B0 * value) + z00;
+                        z00 = (q0.B1 * value) - (q0.A1 * out0) + z01;
+                        z01 = (q0.B2 * value) - (q0.A2 * out0);
 
-                var log = Math.Log((energy / hop) + 1e-10);
-                if (!double.IsNaN(previous))
-                    local[frame] += Math.Max(0.0, log - previous);
-                previous = log;
+                        energy += out0 * out0;
+                    }
+
+                    var log = Math.Log((energy * invHop) + 1e-10);
+                    if (!double.IsNaN(previous))
+                        local[frame] += Math.Max(0.0, log - previous);
+                    previous = log;
+                }
             }
 
             return local;

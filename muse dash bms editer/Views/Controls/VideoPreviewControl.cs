@@ -88,15 +88,23 @@ public sealed class VideoPreviewControl : Control, IDisposable
 
     private async Task ReattachAsync()
     {
-        var generation = _videoLoadGeneration;
-        await EnsureWebViewAsync();
-        if (_disposed || generation != _videoLoadGeneration || !_hasVideo || _pendingVideoPath is not { } path || _webView is null)
-            return;
+        try
+        {
+            var generation = _videoLoadGeneration;
+            await EnsureWebViewAsync();
+            if (_disposed || generation != _videoLoadGeneration || !_hasVideo || _pendingVideoPath is not { } path || _webView is null)
+                return;
 
-        MapVideoFolder(path);
-        NavigateSafe(BuildVideoHtml(path, _lastRequestedSeconds));
-        UpdateBounds();
-        PauseAt(_lastRequestedSeconds);
+            MapVideoFolder(path);
+            NavigateSafe(BuildVideoHtml(path, _lastRequestedSeconds));
+            UpdateBounds();
+            PauseAt(_lastRequestedSeconds);
+        }
+        catch (Exception ex)
+        {
+            _statusText = $"비디오 재연결 오류: {ex.Message}";
+            InvalidateVisual();
+        }
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
@@ -109,27 +117,35 @@ public sealed class VideoPreviewControl : Control, IDisposable
 
     public async void LoadVideo(string filePath)
     {
-        var generation = ++_videoLoadGeneration;
-        _pendingVideoPath = filePath;
-        _hasVideo = true;
-        _statusText = "비디오 로딩 중";
-        InvalidateVisual();
-
-        await EnsureWebViewAsync();
-        if (_disposed || generation != _videoLoadGeneration || !_hasVideo)
-            return;
-
-        if (_webView is null)
+        try
         {
-            _statusText = "비디오 엔진 초기화 실패";
+            var generation = ++_videoLoadGeneration;
+            _pendingVideoPath = filePath;
+            _hasVideo = true;
+            _statusText = "비디오 로딩 중";
             InvalidateVisual();
-            return;
-        }
 
-        MapVideoFolder(filePath);
-        NavigateSafe(BuildVideoHtml(filePath, _lastRequestedSeconds));
-        UpdateBounds();
-        PauseAt(_lastRequestedSeconds);
+            await EnsureWebViewAsync();
+            if (_disposed || generation != _videoLoadGeneration || !_hasVideo)
+                return;
+
+            if (_webView is null)
+            {
+                _statusText = "비디오 엔진 초기화 실패";
+                InvalidateVisual();
+                return;
+            }
+
+            MapVideoFolder(filePath);
+            NavigateSafe(BuildVideoHtml(filePath, _lastRequestedSeconds));
+            UpdateBounds();
+            PauseAt(_lastRequestedSeconds);
+        }
+        catch (Exception ex)
+        {
+            _statusText = $"비디오 로드 오류: {ex.Message}";
+            InvalidateVisual();
+        }
     }
 
     public void ClearVideo()
@@ -150,7 +166,10 @@ public sealed class VideoPreviewControl : Control, IDisposable
 
     public void SetPlaybackRate(double rate)
     {
-        _playbackRate = Math.Clamp(rate, 0.05, 4.0);
+        _playbackRate = double.IsFinite(rate) ? Math.Clamp(rate, 0.05, 4.0) : 1.0;
+        if (!_hasVideo || _webView is null)
+            return;
+
         var rateText = _playbackRate.ToString("0.###", CultureInfo.InvariantCulture);
         ExecuteVideoScript($"(() => {{ const v = document.getElementById('previewVideo'); if (v) v.playbackRate = {rateText}; }})()");
     }
@@ -160,6 +179,9 @@ public sealed class VideoPreviewControl : Control, IDisposable
         _isPlaying = true;
         _lastSyncedSeconds = double.NegativeInfinity;
         _lastRequestedSeconds = Math.Max(0, seconds);
+        if (!_hasVideo || _webView is null)
+            return;
+
         ExecuteVideoScript(SetTimeScript(_lastRequestedSeconds, 0.12, play: true, _playbackRate));
     }
 
@@ -168,6 +190,9 @@ public sealed class VideoPreviewControl : Control, IDisposable
         _isPlaying = false;
         _lastSyncedSeconds = double.NegativeInfinity;
         _lastRequestedSeconds = Math.Max(0, seconds);
+        if (!_hasVideo || _webView is null)
+            return;
+
         ExecuteVideoScript(SetTimeScript(_lastRequestedSeconds, 0.06, play: false, _playbackRate));
     }
 
@@ -184,6 +209,9 @@ public sealed class VideoPreviewControl : Control, IDisposable
     public void SyncTo(double seconds)
     {
         _lastRequestedSeconds = Math.Max(0, seconds);
+
+        if (!_hasVideo || _webView is null)
+            return;
 
         // 뒤로 감았거나(스크럽) 충분히 시간이 지났을 때만 보낸다.
         if (Math.Abs(_lastRequestedSeconds - _lastSyncedSeconds) < VideoSyncIntervalSeconds)
@@ -291,13 +319,9 @@ public sealed class VideoPreviewControl : Control, IDisposable
             _webView.ProcessFailed += OnWebViewProcessFailed;
             _webView.Settings.AreDefaultContextMenusEnabled = false;
             _webView.Settings.AreDevToolsEnabled = false;
-            NavigateSafe(BuildEmptyHtml());
-
-            if (_hasVideo && _pendingVideoPath is not null)
-            {
-                MapVideoFolder(_pendingVideoPath);
-                NavigateSafe(BuildVideoHtml(_pendingVideoPath, _lastRequestedSeconds));
-            }
+            // 초기 로드는 호출한 LoadVideo / ReattachAsync 가 한 번만 수행하도록 비워 둔다.
+            if (!_hasVideo || _pendingVideoPath is null)
+                NavigateSafe(BuildEmptyHtml());
 
             UpdateBounds();
             InvalidateVisual();

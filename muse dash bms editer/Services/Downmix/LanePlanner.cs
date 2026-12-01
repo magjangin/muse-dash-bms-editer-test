@@ -97,7 +97,7 @@ public static class LanePlanner
                 break;
 
             var gap = Math.Abs((ground / total) - 0.5);
-            if (gap <= BalancedMargin)
+            if (gap <= BalancedMargin + 1e-9)
                 break;
 
             var heavy = ground > air ? LaneAssignment.Ground : LaneAssignment.Air;

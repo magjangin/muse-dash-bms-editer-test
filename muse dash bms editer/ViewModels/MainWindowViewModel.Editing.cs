@@ -66,7 +66,16 @@ public sealed partial class MainWindowViewModel
 
         _noteIcons = icons;
         OnPropertyChanged(nameof(NoteIcons));
-        DisposeRetiredNoteIconCatalogs();
+        if (Avalonia.Application.Current is not null)
+        {
+            Avalonia.Threading.Dispatcher.UIThread.Post(
+                DisposeRetiredNoteIconCatalogs,
+                Avalonia.Threading.DispatcherPriority.Background);
+        }
+        else
+        {
+            DisposeRetiredNoteIconCatalogs();
+        }
     }
 
     private void DisposeRetiredNoteIconCatalogs()
@@ -428,8 +437,10 @@ public sealed partial class MainWindowViewModel
     private (int Measure, double Position, string LaneId)? OffsetInTime(BmsNote note, int steps, int split)
     {
         var total = note.Measure + note.Position + ((double)steps / split);
-        if (total < 0)
+        if (total < -PositionEpsilon)
             return null;
+        if (total < 0)
+            total = 0;
 
         // 부동소수 오차로 마디 경계에서 한 칸 밀리지 않도록 여유를 두고 자른다.
         var measure = (int)Math.Floor(total + PositionEpsilon);

@@ -259,7 +259,20 @@ public sealed class NoteGridControl : TimelineControlBase
     {
         AffectsRender<NoteGridControl>(HideUnusedLanesProperty, LanesProperty, LaneWidthProperty, NotesProperty, IsCircleNoteShapeProperty, NoteIconsProperty,
             ShowNoteSpeedProperty, SelectedNotesProperty, HoldLinksProperty, HoldProblemNotesProperty);
-        AffectsMeasure<NoteGridControl>(HideUnusedLanesProperty, LanesProperty, NotesProperty, LaneWidthProperty);
+        AffectsMeasure<NoteGridControl>(HideUnusedLanesProperty, LanesProperty, LaneWidthProperty);
+    }
+
+    private int _lastMeasuredLaneCount = -1;
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == NotesProperty && HideUnusedLanes)
+        {
+            var count = VisibleLanes?.Count ?? 0;
+            if (count != _lastMeasuredLaneCount)
+                InvalidateMeasure();
+        }
     }
 
     private Point? _dragStartPoint;
@@ -337,6 +350,7 @@ public sealed class NoteGridControl : TimelineControlBase
     protected override Size MeasureOverride(Size availableSize)
     {
         var laneCount = VisibleLanes?.Count ?? 0;
+        _lastMeasuredLaneCount = laneCount;
         var timelineLength = GetTimelineHeight();
         var lanesTotalThickness = laneCount * LaneWidth * HorizontalZoom;
 
@@ -657,7 +671,7 @@ public sealed class NoteGridControl : TimelineControlBase
         double maxPos;
         if (axis.Timeline is { } timeline)
         {
-            var (ratioFrom, ratioTo) = ToRatioRange(range, axis.Length);
+            var (ratioFrom, ratioTo) = ToRatioRange(range, axis.Length, axis.IsHorizontal);
             var marginSeconds = (margin / axis.Length) * axis.DurationSeconds;
             minPos = timeline.MeasurePositionAt(Math.Max(0.0, (ratioFrom * axis.DurationSeconds) - marginSeconds));
             maxPos = timeline.MeasurePositionAt((ratioTo * axis.DurationSeconds) + marginSeconds);
@@ -972,7 +986,7 @@ public sealed class NoteGridControl : TimelineControlBase
         }
         else
         {
-            var clamped = Math.Clamp(clickedMeasurePosition, 0, MeasureCount - (1.0 / split));
+            var clamped = Math.Clamp(clickedMeasurePosition, 0, Math.Max(0, MeasureCount - 1e-4));
             measure = (int)Math.Floor(clamped);
             position = clamped - measure;
         }
@@ -1024,6 +1038,9 @@ public sealed class NoteGridControl : TimelineControlBase
 
     private void OnPointerReleased(object? sender, Avalonia.Input.PointerReleasedEventArgs e)
     {
+        if (e.InitialPressMouseButton != Avalonia.Input.MouseButton.Left)
+            return;
+
         if (_dragStartPoint is not { } dragStart || _dragCurrentPoint is not { } dragEnd)
             return;
 

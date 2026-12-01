@@ -59,10 +59,17 @@ public sealed partial class OggAudioPlayer : IDisposable
     // 곡 끝 판정을 "커서 >= 곡 길이" 로만 하면, 재생 시작 위치를 프레임으로 내릴 때 생긴 오차나
     // 드라이버가 마지막 몇 샘플을 위치로 안 알려 주는 경우에 커서가 곡 끝 바로 앞에서 멈춘 채
     // 재생 상태가 영영 풀리지 않는다.
-    public bool IsPlaybackFinished =>
-        _waveOut != IntPtr.Zero
-        && _headerHandle.IsAllocated
-        && (Marshal.ReadInt32(_headerHandle.AddrOfPinnedObject(), HeaderFlagsOffset) & WHDR_DONE) != 0;
+    public bool IsPlaybackFinished
+    {
+        get
+        {
+            if (_waveOut == IntPtr.Zero || !_headerHandle.IsAllocated)
+                return false;
+
+            System.Threading.Thread.MemoryBarrier();
+            return (Marshal.ReadInt32(_headerHandle.AddrOfPinnedObject(), HeaderFlagsOffset) & WHDR_DONE) != 0;
+        }
+    }
 
     private const int WHDR_DONE = 0x00000001;
     private static readonly int HeaderFlagsOffset = (int)Marshal.OffsetOf<WaveHeader>(nameof(WaveHeader.Flags));
@@ -71,10 +78,10 @@ public sealed partial class OggAudioPlayer : IDisposable
     {
         Stop();
 
-        if (_pcmBytes.Length == 0)
+        if (_pcmBytes.Length == 0 || _sampleRate <= 0 || _channels <= 0)
             return;
 
-        var speedClamped = Math.Clamp(speed, 0.05, 4.0);
+        var speedClamped = double.IsFinite(speed) ? Math.Clamp(speed, 0.05, 4.0) : 1.0;
         var targetSampleRate = Math.Max(1000, (int)Math.Round(_sampleRate * speedClamped));
 
         var format = new WaveFormat

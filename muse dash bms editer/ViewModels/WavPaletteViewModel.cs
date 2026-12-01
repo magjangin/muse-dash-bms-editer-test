@@ -75,6 +75,9 @@ public sealed partial class WavPaletteViewModel : OwnerObservingViewModel
     public bool HasItems => Items.Count > 0;
     public bool IsEmptyTable => Owner.WavList.Count == 0;
 
+    public IReadOnlyList<BmsWavItem> IconItems => ShowIconView ? Items : Array.Empty<BmsWavItem>();
+    public IReadOnlyList<BmsWavItem> ListItems => ShowListView ? Items : Array.Empty<BmsWavItem>();
+
     // 목록 보기와 아이콘 보기는 판이 따로라 어느 쪽을 띄울지 여기서 정한다.
     public bool ShowListView => HasItems && IsListMode;
     public bool ShowIconView => HasItems && !IsListMode;
@@ -93,6 +96,8 @@ public sealed partial class WavPaletteViewModel : OwnerObservingViewModel
         OnPropertyChanged(nameof(HasItems));
         OnPropertyChanged(nameof(ShowListView));
         OnPropertyChanged(nameof(ShowIconView));
+        OnPropertyChanged(nameof(IconItems));
+        OnPropertyChanged(nameof(ListItems));
         OnPropertyChanged(nameof(ShowNoMatch));
         OnPropertyChanged(nameof(StatusText));
     }
@@ -105,6 +110,8 @@ public sealed partial class WavPaletteViewModel : OwnerObservingViewModel
         OnPropertyChanged(nameof(IsExtraLargeMode));
         OnPropertyChanged(nameof(ShowListView));
         OnPropertyChanged(nameof(ShowIconView));
+        OnPropertyChanged(nameof(IconItems));
+        OnPropertyChanged(nameof(ListItems));
     }
 
     protected override void OnOwnerPropertyChanged(string? propertyName)
@@ -113,7 +120,10 @@ public sealed partial class WavPaletteViewModel : OwnerObservingViewModel
         if (propertyName == nameof(MainWindowViewModel.SelectedWavItem))
             OnPropertyChanged(nameof(SelectedWavItem));
         else if (propertyName == nameof(MainWindowViewModel.WavPaletteViewModeIndex))
+        {
+            OnPropertyChanged(nameof(ViewModeIndex));
             RaiseViewModeFlags();
+        }
     }
 
     protected override void OnWavListChanged()
@@ -152,10 +162,10 @@ public sealed partial class WavPaletteViewModel : OwnerObservingViewModel
 
     private void Refresh()
     {
-        var filter = Filter.Trim();
+        var tokens = WavSearch.SplitTokens(Filter);
 
         Items = Owner.WavList
-            .Where(item => Filters.Passes(item) && (filter.Length == 0 || WavSearch.Matches(item, filter)))
+            .Where(item => Filters.Passes(item) && (tokens.Length == 0 || WavSearch.Matches(item, tokens)))
             .ToList();
 
         OnPropertyChanged(nameof(TotalCount));

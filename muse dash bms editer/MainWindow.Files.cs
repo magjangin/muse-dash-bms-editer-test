@@ -119,7 +119,11 @@ public partial class MainWindow
         }
 
         // 파일 메뉴·최근 파일·끌어다 놓기가 같이 쓴다.
-        private async Task OpenChartPathAsync(MainWindowViewModel vm, string path)
+        private async Task OpenChartPathAsync(
+            MainWindowViewModel vm,
+            string path,
+            bool loadFolderAudio = true,
+            bool loadFolderVideo = true)
         {
             // 확인은 열 파일을 고른 뒤에 받는다. (폴더 열기와 같은 이유)
             if (!await vm.ConfirmDiscardIfNeededAsync("현재 작업 중인 내용이 모두 사라집니다.\n파일을 열까요?"))
@@ -134,7 +138,7 @@ public partial class MainWindow
             // 앞 곡의 파형과 음원이 남지 않게 그 차트 폴더의 음원·영상을 같이 연다.
             var folderPath = Path.GetDirectoryName(path);
             if (folderPath is not null)
-                await LoadFolderAudioAndVideoAsync(vm, folderPath);
+                await LoadFolderAudioAndVideoAsync(vm, folderPath, loadFolderAudio, loadFolderVideo);
         }
 
         // 탐색기 더블클릭 등 실행 인자로 받은 파일을 연다.
@@ -221,8 +225,8 @@ public partial class MainWindow
 
         // 건반형 BMS(4K/5K/7K)를 열어 뮤즈 대시 두 레인으로 접는다.
         //
-        // 여는 것이 아니라 **가져오기**다. 지금 문서의 키음 표를 그대로 쓰기 때문이다.
-        // 건반 BMS 의 키음은 그 게임 소리라 뮤즈 대시 노트에 붙일 수 없다.
+        // 원본의 키음은 쓰지 않고, 뮤즈 대시 1번 씬 노트 정의(속도 1~3)를 새로 만든 뒤
+        // 원본 폴더의 음원·영상도 함께 열어 바로 맞춰 볼 수 있게 한다.
         private async void OnImportKeyboardChartClick(object? sender, RoutedEventArgs e)
         {
             if (DataContext is not MainWindowViewModel vm)
@@ -356,17 +360,29 @@ public partial class MainWindow
         }
 
         // 차트와 같은 폴더의 OGG·영상을 붙인다. 폴더 열기와 탐색기 더블클릭이 같이 쓴다.
-        private async Task LoadFolderAudioAndVideoAsync(MainWindowViewModel vm, string folderPath)
+        private async Task LoadFolderAudioAndVideoAsync(
+            MainWindowViewModel vm,
+            string folderPath,
+            bool loadAudio = true,
+            bool loadVideo = true)
         {
-            var oggPath = FolderMedia.FindBestFile(folderPath, FolderMedia.AudioExtensions);
-            if (oggPath is not null && !await vm.LoadOggAsync(oggPath))
-                await ConfirmWindow.ShowMessageAsync(this, $"OGG를 불러오지 못했습니다.\n\n{vm.LastErrorMessage}", "OGG 로드 실패");
+            if (loadAudio)
+            {
+                var oggPath = FolderMedia.FindBestFile(folderPath, FolderMedia.AudioExtensions);
+                if (oggPath is null)
+                    vm.ClearAudio();
+                else if (!await vm.LoadOggAsync(oggPath))
+                    await ConfirmWindow.ShowMessageAsync(this, $"OGG를 불러오지 못했습니다.\n\n{vm.LastErrorMessage}", "OGG 로드 실패");
+            }
 
-            var videoPath = FolderMedia.FindBestFile(folderPath, FolderMedia.VideoExtensions);
-            if (videoPath is not null)
-                vm.LoadVideo(videoPath);
-            else
-                vm.ClearVideo();
+            if (loadVideo)
+            {
+                var videoPath = FolderMedia.FindBestFile(folderPath, FolderMedia.VideoExtensions);
+                if (videoPath is not null)
+                    vm.LoadVideo(videoPath);
+                else
+                    vm.ClearVideo();
+            }
         }
 
         private async void OnAddWavClick(object? sender, RoutedEventArgs e)

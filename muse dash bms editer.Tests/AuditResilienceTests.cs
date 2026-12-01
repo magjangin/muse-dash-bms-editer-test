@@ -55,12 +55,25 @@ public sealed class AuditResilienceTests : IDisposable
     [Fact]
     public void ChartTimeline_IsThreadSafeUnderConcurrentQueries()
     {
-        var timeline = ChartTimeline.Uniform(140.0);
+        var uniform = ChartTimeline.Uniform(140.0);
         Parallel.For(0, 200, i =>
         {
-            var sec = timeline.SecondsAt(i * 1.5);
-            var pos = timeline.MeasurePositionAt(sec);
+            var sec = uniform.SecondsAt(i * 1.5);
+            var pos = uniform.MeasurePositionAt(sec);
             Assert.True(Math.Abs(pos - (i * 1.5)) < 1e-6);
+        });
+
+        var variable = new ChartTimeline(
+            120.0,
+            new Dictionary<int, double> { [1] = 0.75, [4] = 1.5 },
+            new[] { new BpmChange(0, 0.5, 180.0), new BpmChange(2, 0.25, 90.0), new BpmChange(5, 0.0, 150.0) });
+
+        Parallel.For(0, 200, i =>
+        {
+            var targetPos = i * 0.37;
+            var sec = variable.SecondsAt(targetPos);
+            var roundTrip = variable.MeasurePositionAt(sec);
+            Assert.True(Math.Abs(roundTrip - targetPos) < 1e-6);
         });
     }
 

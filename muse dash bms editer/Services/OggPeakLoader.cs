@@ -53,7 +53,12 @@ public static class OggPeakLoader
     public static OggWaveform Load(OggAudioData data, double peaksPerSecond = 80.0)
     {
         var durationSeconds = data.DurationSeconds;
-        var peakCount = Math.Clamp((int)(durationSeconds * peaksPerSecond), 32, 100000);
+        var rawPeakCount = double.IsFinite(durationSeconds) && double.IsFinite(peaksPerSecond)
+            ? durationSeconds * peaksPerSecond
+            : 32.0;
+        var peakCount = double.IsFinite(rawPeakCount)
+            ? (int)Math.Clamp(rawPeakCount, 32.0, 100000.0)
+            : 32;
 
         var channels = data.Channels;
         var totalFrames = data.FrameCount;
@@ -85,35 +90,37 @@ public static class OggPeakLoader
             if (frameCount <= 0)
                 continue;
 
-            double sumSquares = 0;
-            var maxInBucket = 0f;
+            // 내부 루프는 정수 절댓값·제곱합으로 계산하고 버킷마다 한 번만 32768로 나눈다.
+            long sumSquaresInt = 0;
+            var maxInBucketInt = 0;
 
             for (var frameIndex = startFrame; frameIndex < endFrame; frameIndex++)
             {
                 var sampleStart = (int)(frameIndex * channels);
-                var value = 0f;
+                var frameMax = 0;
 
                 for (var c = 0; c < channels && sampleStart + c < totalSamples; c++)
                 {
-                    var sample = samples[sampleStart + c];
-                    // short.MinValue 의 절댓값은 short 범위를 넘으므로 float 로 올려 나눈다.
-                    value = Math.Max(value, Math.Abs(sample / 32768f));
+                    int sample = samples[sampleStart + c];
+                    var absSample = sample < 0 ? -sample : sample;
+                    if (absSample > frameMax)
+                        frameMax = absSample;
                 }
 
-                sumSquares += (double)value * value;
-                maxInBucket = Math.Max(maxInBucket, value);
+                sumSquaresInt += (long)frameMax * frameMax;
+                if (frameMax > maxInBucketInt)
+                    maxInBucketInt = frameMax;
             }
 
-            var rms = ToRms(sumSquares, frameCount);
+            const double InvScaleSquared = 1.0 / (32768.0 * 32768.0);
+            var rms = (float)Math.Sqrt(sumSquaresInt * InvScaleSquared / Math.Max(1, frameCount));
+            var maxInBucket = maxInBucketInt / 32768f;
             energies[bucketIndex] = rms;
             peaks[bucketIndex] = ToDisplayAmplitude(rms, maxInBucket);
         }
 
         return new OggWaveform(peaks, BuildOnsets(energies), durationSeconds);
     }
-
-    private static float ToRms(double sumSquares, int frameCount) =>
-        (float)Math.Sqrt(sumSquares / Math.Max(1, frameCount));
 
     // 파형 칸을 꽉 채우지 않도록 표시 게인을 낮게 유지한다.
     private static float ToDisplayAmplitude(float rms, float peak)

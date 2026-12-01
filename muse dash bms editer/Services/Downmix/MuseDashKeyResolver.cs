@@ -30,16 +30,20 @@ public static class MuseDashKeyResolver
     private const string HoldType = "02";
     private const string NormalType = "10";
 
-    // UID 끝 두 자리(변형). 01=지상, 04=공중.
-    private const string GroundVariant = "01";
-    private const string AirVariant = "04";
+    // 속도 1~3 별 (지상, 공중) UID 끝 두 자리 변형.
+    private static readonly (string Ground, string Air)[] SpeedVariants =
+    [
+        ("01", "04"),
+        ("02", "05"),
+        ("03", "06"),
+    ];
 
     public static DownmixKeys? Resolve(
         IReadOnlyDictionary<string, string> wavTable,
         IReadOnlyList<BmsNote> existingNotes,
         out string failureReason)
     {
-        // 키 -> (씬, 종류, 변형, 파일명)
+        // 키 -> (키, 씬, 종류, 변형, 파일명)
         var parsed = new Dictionary<string, (string Scene, string Type, string Variant, string Name)>(
             StringComparer.OrdinalIgnoreCase);
 
@@ -72,8 +76,13 @@ public static class MuseDashKeyResolver
                 sceneRank[info.Scene] = sceneRank.GetValueOrDefault(info.Scene) + 1;
         }
 
-        var scenes = parsed.Values
-            .Select(v => v.Scene)
+        var orderedEntries = parsed
+            .OrderBy(p => p.Key, StringComparer.Ordinal)
+            .Select(p => (Key: p.Key, Info: p.Value))
+            .ToArray();
+
+        var scenes = orderedEntries
+            .Select(e => e.Info.Scene)
             .Where(s => s != "00")
             .Distinct()
             .OrderByDescending(s => sceneRank.GetValueOrDefault(s))
@@ -82,7 +91,7 @@ public static class MuseDashKeyResolver
 
         foreach (var scene in scenes)
         {
-            var keys = TryBuildForScene(parsed, scene);
+            var keys = TryBuildForScene(orderedEntries, scene);
             if (keys is not null)
             {
                 failureReason = "";
@@ -105,16 +114,19 @@ public static class MuseDashKeyResolver
     {
         // 속도는 UID 끝 두 자리에 든다. 지상 01~03, 공중 04~06 (Services/NoteSpeed).
         speed = Math.Clamp(speed, 1, 3);
+        keyWidth = Math.Clamp(keyWidth, WavKey.MinWidth, WavKey.MaxWidth);
+        var maxKeyValue = WavKey.MaxValue(keyWidth);
+        var nextCandidate = 1;
         var ground = speed.ToString("00");
         var air = (speed + 3).ToString("00");
 
-        var added = new List<string>();
+        var added = new List<string>(6);
 
         string? Add(string name)
         {
-            for (var value = 1; value <= WavKey.MaxValue(keyWidth); value++)
+            while (nextCandidate <= maxKeyValue)
             {
-                var key = WavKey.Format(value, keyWidth);
+                var key = WavKey.Format(nextCandidate++, keyWidth);
                 if (!wavTable.TryAdd(key, DefaultSceneFolder + name + DefaultSuffix))
                     continue;
 
@@ -153,13 +165,14 @@ public static class MuseDashKeyResolver
     private const string DefaultSuffix = "_dt1.48.wav";
 
     private static DownmixKeys? TryBuildForScene(
-        IReadOnlyDictionary<string, (string Scene, string Type, string Variant, string Name)> parsed,
+        (string Key, (string Scene, string Type, string Variant, string Name) Info)[] orderedEntries,
         string scene)
     {
         string? Find(string type, string variant, string? label)
         {
-            foreach (var (key, info) in parsed.OrderBy(p => p.Key, StringComparer.Ordinal))
+            for (var i = 0; i < orderedEntries.Length; i++)
             {
+                var (key, info) = orderedEntries[i];
                 if (info.Scene != scene || info.Type != type || info.Variant != variant)
                     continue;
 
@@ -174,23 +187,26 @@ public static class MuseDashKeyResolver
             return null;
         }
 
-        var groundNormal = Find(NormalType, GroundVariant, null);
-        var airNormal = Find(NormalType, AirVariant, null);
-        var groundHoldStart = Find(HoldType, GroundVariant, "시작");
-        var groundHoldEnd = Find(HoldType, GroundVariant, "끝");
-        var airHoldStart = Find(HoldType, AirVariant, "시작");
-        var airHoldEnd = Find(HoldType, AirVariant, "끝");
-
-        if (groundNormal is null || airNormal is null
-            || groundHoldStart is null || groundHoldEnd is null
-            || airHoldStart is null || airHoldEnd is null)
+        foreach (var (groundVariant, airVariant) in SpeedVariants)
         {
-            return null;
+            var groundNormal = Find(NormalType, groundVariant, null);
+            var airNormal = Find(NormalType, airVariant, null);
+            var groundHoldStart = Find(HoldType, groundVariant, "시작");
+            var groundHoldEnd = Find(HoldType, groundVariant, "끝");
+            var airHoldStart = Find(HoldType, airVariant, "시작");
+            var airHoldEnd = Find(HoldType, airVariant, "끝");
+
+            if (groundNormal is not null && airNormal is not null
+                && groundHoldStart is not null && groundHoldEnd is not null
+                && airHoldStart is not null && airHoldEnd is not null)
+            {
+                return new DownmixKeys(
+                    scene, groundNormal, airNormal,
+                    groundHoldStart, groundHoldEnd,
+                    airHoldStart, airHoldEnd);
+            }
         }
 
-        return new DownmixKeys(
-            scene, groundNormal, airNormal,
-            groundHoldStart, groundHoldEnd,
-            airHoldStart, airHoldEnd);
+        return null;
     }
 }

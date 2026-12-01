@@ -58,11 +58,12 @@ public static class DownmixEngine
         var plan = LanePlanner.Create(source);
         var items = BuildItems(source, plan.Assignment, out var droppedZeroLength);
 
-        var notes = new List<BmsNote>();
-        var holdIntervals = new Dictionary<string, List<(double Start, double End)>>
+        var notes = new List<BmsNote>(items.Count);
+        // items 는 Start 오름차순으로 순회하고 같은 레인의 홀드는 겹치지 않으므로, 마지막 홀드 끝 시각만 추적하면 O(1) 로 겹침을 판정할 수 있다.
+        var lastHoldEnd = new Dictionary<string, double>
         {
-            [GroundLane] = new(),
-            [AirLane] = new(),
+            [GroundLane] = double.NegativeInfinity,
+            [AirLane] = double.NegativeInfinity,
         };
         var occupiedSlots = new Dictionary<string, HashSet<long>>
         {
@@ -80,25 +81,23 @@ public static class DownmixEngine
             var preferred = item.Lane;
             var alternate = preferred == GroundLane ? AirLane : GroundLane;
 
-            var placed = false;
-            foreach (var lane in new[] { preferred, alternate })
+            var chosenLane = CanPlace(item, preferred, lastHoldEnd, occupiedSlots)
+                ? preferred
+                : CanPlace(item, alternate, lastHoldEnd, occupiedSlots)
+                    ? alternate
+                    : null;
+
+            if (chosenLane is not null)
             {
-                if (!CanPlace(item, lane, holdIntervals, occupiedSlots))
-                    continue;
+                Place(item, chosenLane, keys, notes, lastHoldEnd, occupiedSlots);
 
-                Place(item, lane, keys, notes, holdIntervals, occupiedSlots);
-
-                if (lane != preferred)
+                if (chosenLane != preferred)
                     moved++;
                 if (item.IsHold)
                     holds++;
 
-                placed = true;
-                break;
-            }
-
-            if (placed)
                 continue;
+            }
 
             // 두 레인 모두 막혔다. 건반 게임의 3중 이상 동시치기이거나, 이미 홀드가 지나는 구간이다.
             if (item.IsHold)
@@ -194,15 +193,12 @@ public static class DownmixEngine
     private static bool CanPlace(
         DownmixItem item,
         string lane,
-        IReadOnlyDictionary<string, List<(double Start, double End)>> holdIntervals,
+        IReadOnlyDictionary<string, double> lastHoldEnd,
         IReadOnlyDictionary<string, HashSet<long>> occupiedSlots)
     {
         // 그 레인을 홀드가 지나는 중이면 아무것도 올릴 수 없다. 한 손으로 둘을 못 친다.
-        foreach (var (start, end) in holdIntervals[lane])
-        {
-            if (item.Start < end - TimeEpsilon && item.End > start + TimeEpsilon)
-                return false;
-        }
+        if (item.Start < lastHoldEnd[lane] - TimeEpsilon)
+            return false;
 
         if (occupiedSlots[lane].Contains(SlotKey(item.Start)))
             return false;
@@ -215,7 +211,7 @@ public static class DownmixEngine
         string lane,
         DownmixKeys keys,
         List<BmsNote> notes,
-        IReadOnlyDictionary<string, List<(double Start, double End)>> holdIntervals,
+        IDictionary<string, double> lastHoldEnd,
         IReadOnlyDictionary<string, HashSet<long>> occupiedSlots)
     {
         var ground = lane == GroundLane;
@@ -234,7 +230,8 @@ public static class DownmixEngine
 
         occupiedSlots[lane].Add(SlotKey(item.Start));
         occupiedSlots[lane].Add(SlotKey(item.End));
-        holdIntervals[lane].Add((item.Start, item.End));
+        if (item.End > lastHoldEnd[lane])
+            lastHoldEnd[lane] = item.End;
     }
 
     private static BmsNote Note(string lane, KeyboardNote from, string wavKey) => new()

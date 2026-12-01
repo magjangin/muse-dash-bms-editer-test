@@ -387,11 +387,18 @@ public abstract class TimelineControlBase : Control
                 : 0;
             var lastSeconds = ratioTo * durationSeconds;
 
+            var prevSeconds = double.NegativeInfinity;
             for (var index = firstIndex; ; index++)
             {
-                var seconds = timeline.SecondsAt((double)index / split);
-                if (seconds > durationSeconds)
+                var measurePosition = (double)index / split;
+                if (measurePosition > BmsParser.MaxMeasureNumber + 1)
                     yield break;
+
+                var seconds = timeline.SecondsAt(measurePosition);
+                if (seconds > durationSeconds || seconds <= prevSeconds)
+                    yield break;
+
+                prevSeconds = seconds;
 
                 var position = ToTimelinePosition(seconds / durationSeconds, timelineLength, isHorizontal);
                 if (position >= -0.5 && position <= timelineLength + 0.5 && range.Contains(position))
