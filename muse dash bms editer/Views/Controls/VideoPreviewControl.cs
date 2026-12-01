@@ -98,7 +98,10 @@ public sealed class VideoPreviewControl : Control, IDisposable
             MapVideoFolder(path);
             NavigateSafe(BuildVideoHtml(path, _lastRequestedSeconds));
             UpdateBounds();
-            PauseAt(_lastRequestedSeconds);
+            if (_isPlaying)
+                PlayFrom(_lastRequestedSeconds);
+            else
+                PauseAt(_lastRequestedSeconds);
         }
         catch (Exception ex)
         {
@@ -139,7 +142,10 @@ public sealed class VideoPreviewControl : Control, IDisposable
             MapVideoFolder(filePath);
             NavigateSafe(BuildVideoHtml(filePath, _lastRequestedSeconds));
             UpdateBounds();
-            PauseAt(_lastRequestedSeconds);
+            if (_isPlaying)
+                PlayFrom(_lastRequestedSeconds);
+            else
+                PauseAt(_lastRequestedSeconds);
         }
         catch (Exception ex)
         {

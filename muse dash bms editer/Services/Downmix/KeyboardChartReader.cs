@@ -49,7 +49,10 @@ public static class KeyboardChartReader
     internal static KeyboardChart ReadLines(string[] lines, string filePath)
     {
         // 어느 게임 차트인지 먼저 안다. 그 게임이 노트로 읽지 않는 채널을 거르는 데 필요하다.
+        // 단 출력 대상인 Muse Dash 자신은 건반 입력 소스가 아니므로, "Muse Dash" 폴더 아래 둔 4K/7K BMS 에서 오탐하지 않게 제외한다.
         var profile = GameProfileCatalog.Default.DetectFromPath(filePath);
+        if (string.Equals(profile?.Id, "muse_dash", StringComparison.OrdinalIgnoreCase))
+            profile = null;
 
         var header = ScanHeaders(lines);
         var warnings = new List<string>();

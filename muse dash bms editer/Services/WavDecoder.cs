@@ -14,8 +14,11 @@ public static class WavDecoder
     public const int TargetSampleRate = 44100;
     public const int TargetChannels = 2;
 
-    public static PcmAudioData? Decode(string filePath)
+    public static PcmAudioData? Decode(string filePath) => Decode(filePath, out _);
+
+    internal static PcmAudioData? Decode(string filePath, out bool isValidSilent)
     {
+        isValidSilent = false;
         if (string.IsNullOrWhiteSpace(filePath) || !File.Exists(filePath))
             return null;
 
@@ -127,6 +130,18 @@ public static class WavDecoder
             // PCM(1) 또는 IEEE Float(3) 지원
             if (audioFormat != 1 && audioFormat != 3)
                 return null;
+
+            // 비정상 저샘플링 헤더(예: 1Hz OOM 방지)는 float 변환 전에 조기 차단한다.
+            if (sampleRate < MinSupportedSampleRate)
+                return new PcmAudioData(Array.Empty<short>(), TargetSampleRate, TargetChannels);
+
+            var bytesPerFrame = (bitsPerSample / 8) * channels;
+            var totalFrames = bytesPerFrame > 0 ? dataBytes.Length / bytesPerFrame : 0;
+            if (totalFrames == 0)
+            {
+                isValidSilent = true;
+                return null;
+            }
 
             // 가장 흔한 44.1kHz 16-bit PCM(모노/스테레오)은 float 변환·리샘플링 없이 바로 short[] 로 옮긴다.
             if (audioFormat == 1 && bitsPerSample == 16 && sampleRate == TargetSampleRate && (channels == 1 || channels == 2))

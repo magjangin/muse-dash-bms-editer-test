@@ -78,23 +78,29 @@ protected static bool IsMeasureBeatLine(int index, int split, int gridMeasure)
 
 ```csharp
 // muse dash bms editer/Views/Controls/TimelineControlBase.cs
-protected IEnumerable<GridLine> EnumerateGridLines(double timelineLength)
+protected IEnumerable<GridLine> EnumerateGridLines(double timelineLength, TimelineRange range)
 {
     var split = Math.Max(1, BeatSplit);
 
-    // 배경 음원이 있으면 화면 전체가 곡 길이를 뜻하므로 초 단위로 훑는다.
+    // 배경 음원이 있으면 화면 전체가 곡 길이를 뜻하므로 보이는 시간 범위만 이진 탐색해 훑는다.
     if (DurationSeconds > 0 && Bpm > 0)
     {
         var timeline = EffectiveTimeline;
+        var prevSeconds = -1.0;
 
-        for (var index = 0; ; index++)
+        for (var index = startIndex; ; index++)
         {
-            var seconds = timeline.SecondsAt((double)index / split);
-            if (seconds > DurationSeconds)
+            var measurePosition = (double)index / split;
+            if (measurePosition > BmsParser.MaxMeasureNumber + 1)
                 yield break;
 
+            var seconds = timeline.SecondsAt(measurePosition);
+            if (seconds > DurationSeconds || seconds <= prevSeconds)
+                yield break;
+            prevSeconds = seconds;
+
             var position = ToTimelinePosition(seconds / DurationSeconds, timelineLength);
-            if (position < -0.5 || position > timelineLength + 0.5)
+            if (!range.Contains(position))
                 continue;
 
             yield return new GridLine(position, ClassifyGridLine(index, split), index / split, seconds);
@@ -105,7 +111,7 @@ protected IEnumerable<GridLine> EnumerateGridLines(double timelineLength)
         // 음원이 없으면 마디 높이가 곧 화면 높이다.
         var rowHeight = RowHeight * VerticalZoom * GetGridSpacingScale();
 
-        for (var measure = 0; measure <= MeasureCount; measure++)
+        for (var measure = startMeasure; measure <= endMeasure; measure++)
         {
             for (var beat = 0; beat < split; beat++)
             {
@@ -126,7 +132,7 @@ protected IEnumerable<GridLine> EnumerateGridLines(double timelineLength)
 
 ```csharp
 // muse dash bms editer/Views/Controls/NoteGridControl.cs — Render
-foreach (var line in EnumerateGridLines(timelineLength))
+foreach (var line in EnumerateGridLines(timelineLength, range))
 {
     var pen = line.Kind switch
     {
@@ -135,7 +141,7 @@ foreach (var line in EnumerateGridLines(timelineLength))
         _ => SubBeatPen,
     };
 
-    if (IsHorizontalView)
+    if (isHorizontal)
         context.DrawLine(pen, new Point(line.Position, 0), new Point(line.Position, totalHeight));
     else
         context.DrawLine(pen, new Point(0, line.Position), new Point(totalWidth, line.Position));
@@ -168,7 +174,7 @@ if (SnapToGrid)
 else
 {
     // 격자에 맞추기를 끄면 클릭한 자리 그대로. 잇단음처럼 격자로 표현 못 하는 자리를 잡을 때 쓴다.
-    var clamped = Math.Clamp(clickedMeasurePosition, 0, MeasureCount - (1.0 / split));
+    var clamped = Math.Clamp(clickedMeasurePosition, 0, Math.Max(0, MeasureCount - 1e-4));
     measure = (int)Math.Floor(clamped);
     position = clamped - measure;
 }

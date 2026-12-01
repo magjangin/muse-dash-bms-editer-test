@@ -120,6 +120,14 @@ public static class MuseDashKeyResolver
         var ground = speed.ToString("00");
         var air = (speed + 3).ToString("00");
 
+        // 2자리 "01" 과 3자리 "001" 이 혼용된 표에서도 같은 슬롯 번호를 중복 점유하지 않도록 패딩 기준으로 추적한다.
+        var occupiedKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var existing in wavTable.Keys)
+        {
+            if (!string.IsNullOrEmpty(existing))
+                occupiedKeys.Add(existing.Length < keyWidth ? existing.PadLeft(keyWidth, '0') : existing);
+        }
+
         var added = new List<string>(6);
 
         string? Add(string name)
@@ -127,7 +135,7 @@ public static class MuseDashKeyResolver
             while (nextCandidate <= maxKeyValue)
             {
                 var key = WavKey.Format(nextCandidate++, keyWidth);
-                if (!wavTable.TryAdd(key, DefaultSceneFolder + name + DefaultSuffix))
+                if (!occupiedKeys.Add(key) || !wavTable.TryAdd(key, DefaultSceneFolder + name + DefaultSuffix))
                     continue;
 
                 added.Add(key);

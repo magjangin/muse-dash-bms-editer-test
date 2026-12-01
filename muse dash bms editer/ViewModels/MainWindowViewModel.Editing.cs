@@ -15,6 +15,8 @@ public sealed partial class MainWindowViewModel
     public BulkObservableCollection<BmsWavItem> WavList { get; } = new();
     [ObservableProperty] private BmsWavItem? _selectedWavItem;
 
+    partial void OnSelectedWavItemChanged(BmsWavItem? value) => TrackSelectionForHistory();
+
     // 노트 그림. 키음 표가 바뀔 때만 다시 만든다. 그림 폴더(note_icons)가 없으면 비어 있고,
     // 그때 격자는 예전처럼 단색으로 그린다.
     private NoteIconCatalog _noteIconCatalog = new(NoteIconCatalog.DefaultFolder, NoteIconImporter.UserFolder);
@@ -66,24 +68,34 @@ public sealed partial class MainWindowViewModel
 
         _noteIcons = icons;
         OnPropertyChanged(nameof(NoteIcons));
+        var toDispose = _retiredNoteIconCatalogs.ToArray();
+        _retiredNoteIconCatalogs.Clear();
+        if (toDispose.Length == 0)
+            return;
+
         if (Avalonia.Application.Current is not null)
         {
             Avalonia.Threading.Dispatcher.UIThread.Post(
-                DisposeRetiredNoteIconCatalogs,
+                () => DisposeNoteIconCatalogBatch(toDispose),
                 Avalonia.Threading.DispatcherPriority.Background);
         }
         else
         {
-            DisposeRetiredNoteIconCatalogs();
+            DisposeNoteIconCatalogBatch(toDispose);
         }
     }
 
     private void DisposeRetiredNoteIconCatalogs()
     {
-        foreach (var retired in _retiredNoteIconCatalogs)
-            retired.Dispose();
-
+        var toDispose = _retiredNoteIconCatalogs.ToArray();
         _retiredNoteIconCatalogs.Clear();
+        DisposeNoteIconCatalogBatch(toDispose);
+    }
+
+    private static void DisposeNoteIconCatalogBatch(NoteIconCatalog[] batch)
+    {
+        foreach (var retired in batch)
+            retired.Dispose();
     }
 
     // 씬/속도 바꾸기에서 새로 만든 #WAV 정의를 중간 히스토리 없이 한 번에 넣는다.
@@ -587,7 +599,21 @@ public sealed partial class MainWindowViewModel
                 return;
         }
 
-        Chart.WavTable.Remove(key);
+        if (!WavList.Contains(target))
+            return;
+
+        BmsWavItem? remainingSameKey = null;
+        foreach (var item in WavList)
+        {
+            if (!ReferenceEquals(item, target) && string.Equals(item.Key, key, StringComparison.OrdinalIgnoreCase))
+                remainingSameKey = item;
+        }
+
+        if (remainingSameKey is not null)
+            Chart.WavTable[key] = remainingSameKey.FilePath;
+        else
+            Chart.WavTable.Remove(key);
+
         WavList.Remove(target);
         if (ReferenceEquals(SelectedWavItem, target))
             SelectedWavItem = null;

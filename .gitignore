@@ -40,3 +40,8 @@ personal_build/
 
 # 게임에서 뽑은 노트 그림(저작물) — 저장소에 넣지 않는다
 note_icons/
+
+# Python cache / virtual environments
+__pycache__/
+*.py[cod]
+.venv/

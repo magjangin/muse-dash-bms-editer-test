@@ -231,7 +231,7 @@ public sealed partial class MainWindowViewModel
     }
 
     // 실패하면 false. 예전에는 조용히 무시해서 사용자가 성공한 줄 알았다.
-    public bool LoadBms(string filePath)
+    public bool LoadBms(string filePath, bool clearAudio = false)
     {
         if (!File.Exists(filePath))
         {
@@ -254,7 +254,7 @@ public sealed partial class MainWindowViewModel
             return false;
         }
 
-        ApplyParsedDocument(parsed, filePath);
+        ApplyParsedDocument(parsed, filePath, clearAudio);
 
         _fileStamp = FileStampOf(filePath);
         _externalChangeNotified = _fileStamp;
@@ -262,7 +262,7 @@ public sealed partial class MainWindowViewModel
     }
 
     // 읽어 낸 차트로 문서를 통째로 바꾼다. 파일 열기와 자동 저장 복구가 같이 쓴다.
-    private void ApplyParsedDocument(BmsParseResult parsed, string? currentFilePath)
+    private void ApplyParsedDocument(BmsParseResult parsed, string? currentFilePath, bool clearAudio = false)
     {
         // 재생을 멈추지 않으면 앞 곡 음원이 계속 나오고, 앞 곡 노트 번호가 새 키음 표에서 엉뚱한 소리를 찾는다.
         StopPlayback(resetCursor: true);
@@ -271,6 +271,8 @@ public sealed partial class MainWindowViewModel
         try
         {
             ResetDocumentState(notify: false);
+            if (clearAudio)
+                ClearAudio();
 
             // 노트·보존줄·마디길이·BPM 변화·키음표 등 차트 안의 모든 컬렉션이 여기서 한꺼번에 옮겨진다.
             Chart.ReplaceContentWith(parsed.Chart);

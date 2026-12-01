@@ -237,7 +237,10 @@ public sealed class ChartTimeline
         if (_measureStartSeconds.Count > measure)
             return;
 
-        while (_measureStartSeconds.Count <= measure)
+        // 변속·변박 차트에서 0..N 순차 조회 시 매 마디마다 ToArray 스냅샷을 재할당하는 O(N²) 병목을 막는다.
+        var target = Math.Min(MaxMeasure, Math.Max(measure, Math.Max(64, (_measureStartSeconds.Count - 1) * 2)));
+
+        while (_measureStartSeconds.Count <= target)
         {
             var previous = _measureStartSeconds.Count - 1;
             var start = _measureStartSeconds[previous];

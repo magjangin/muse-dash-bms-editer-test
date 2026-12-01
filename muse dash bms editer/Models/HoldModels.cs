@@ -9,7 +9,7 @@ namespace bms_editer.Models;
 // 에디터가 그걸 따라 하면 안 된다. BmsWriter 는 Chart.Notes 의 노트 하나당 슬롯 하나를 찍으므로
 // 끝 노트를 목록에서 빼는 순간 저장한 파일에서도 사라진다.
 // 그래서 홀드는 노트를 고쳐 만드는 것이 아니라, 노트 위에 얹는 파생 정보로 둔다.
-// (docs/specifications/hold_pairing_spec.md §3)
+// (docs/architecture/code_explanation.md)
 //
 // Kind 는 프로파일 규칙이 붙인 이름이다("Hold", "Sandbag", "Gate", "Fairy" ...).
 // 게임마다 짝을 이루는 오브젝트 종류가 달라서 열거형으로 못 박지 않는다.

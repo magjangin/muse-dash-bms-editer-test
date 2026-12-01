@@ -9,7 +9,7 @@
 ![.NET 10](https://img.shields.io/badge/.NET-10.0-512BD4)
 ![Avalonia 12](https://img.shields.io/badge/Avalonia_UI-12-8B44AC)
 ![Windows](https://img.shields.io/badge/platform-Windows-0078D4)
-![version](https://img.shields.io/badge/version-0.2.3-lightgrey)
+![version](https://img.shields.io/badge/version-0.2.4-lightgrey)
 ![status](https://img.shields.io/badge/status-testing-orange)
 
 > [!NOTE]
@@ -211,7 +211,7 @@ muse dash bms editer/
 ├── ViewModels/      MVVM 뷰모델 (CommunityToolkit.Mvvm)
 ├── Views/           창과 격자·파형·영상 컨트롤
 └── Profiles/        게임별 홀드 짝 규칙 (JSON, exe 안에 포함)
-muse dash bms editer.Tests/   xUnit + Avalonia Headless 테스트 (537개)
+muse dash bms editer.Tests/   xUnit + Avalonia Headless 테스트 (554개)
 tools/                        오가닉 다운믹스 · 1:1 원형 커버 Python CLI 도구
 docs/                         설계 원리, 게임별 가이드, 계획서, 이슈 기록
 ```

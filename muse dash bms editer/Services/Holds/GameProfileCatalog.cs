@@ -137,22 +137,33 @@ public sealed class GameProfileCatalog
             profile.Downmix.Alternating ??= new List<string>();
         }
 
+        profile.PathHints.RemoveAll(static s => s is null);
+        if (profile.Downmix is { } downmix)
+        {
+            downmix.Ground.RemoveAll(static s => s is null);
+            downmix.Air.RemoveAll(static s => s is null);
+            downmix.Alternating.RemoveAll(static s => s is null);
+        }
+
         if (profile.UidTable is { } uidTable)
         {
             uidTable.Pattern ??= "";
             uidTable.PrefixTypes ??= new Dictionary<string, string>();
             uidTable.TypeCodes ??= new Dictionary<string, string>();
             uidTable.ResolvedWideCodes ??= new List<string>();
+            uidTable.ResolvedWideCodes.RemoveAll(static s => s is null);
             uidTable.ResolvedTypeCodes ??= new List<string>();
+            uidTable.ResolvedTypeCodes.RemoveAll(static s => s is null);
             uidTable.FinalPrefixes ??= new Dictionary<string, string>();
             uidTable.BlockingKeywords ??= new List<string>();
+            uidTable.BlockingKeywords.RemoveAll(static s => s is null);
             uidTable.BlockingType ??= "";
             uidTable.NameFallbacks ??= new List<UidNameFallback>();
+            uidTable.NameFallbacks.RemoveAll(static fb => fb is null);
             foreach (var fb in uidTable.NameFallbacks)
             {
-                if (fb is null)
-                    continue;
                 fb.Keywords ??= new List<string>();
+                fb.Keywords.RemoveAll(static s => s is null);
                 fb.UidPrefix ??= "";
                 fb.UidTypeCode ??= "";
                 fb.Type ??= "";
@@ -166,6 +177,7 @@ public sealed class GameProfileCatalog
 
             rule.Kind = string.IsNullOrWhiteSpace(rule.Kind) ? "Hold" : rule.Kind;
             rule.Channels ??= new List<string>();
+            rule.Channels.RemoveAll(static s => s is null);
             rule.OrphanHeadOutcome ??= "";
             rule.OrphanTailOutcome ??= "";
 
@@ -174,14 +186,22 @@ public sealed class GameProfileCatalog
 
             var role = rule.Role;
             role.HeadKeys ??= new List<string>();
+            role.HeadKeys.RemoveAll(static s => s is null);
             role.TailKeys ??= new List<string>();
+            role.TailKeys.RemoveAll(static s => s is null);
             role.RequiredKeyword ??= "";
             role.HeadKeywords ??= new List<string>();
+            role.HeadKeywords.RemoveAll(static s => s is null);
             role.TailKeywords ??= new List<string>();
+            role.TailKeywords.RemoveAll(static s => s is null);
             role.BaseNames ??= new List<string>();
+            role.BaseNames.RemoveAll(static s => s is null);
             role.StripSuffixes ??= new List<string>();
+            role.StripSuffixes.RemoveAll(static s => s is null);
             role.HeadLabels ??= new List<string>();
+            role.HeadLabels.RemoveAll(static s => s is null);
             role.TailLabels ??= new List<string>();
+            role.TailLabels.RemoveAll(static s => s is null);
             var where = $"{profile.Id}/{rule.Kind}";
 
             switch (role.Type)
