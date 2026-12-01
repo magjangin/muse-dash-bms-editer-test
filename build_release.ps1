@@ -32,7 +32,7 @@ if (Test-Path $iconsSrc) {
     if ($pngCount -gt 0) {
         Write-Host "[에셋] note_icons 폴더 배치 중 ($pngCount 개)..." -ForegroundColor Gray
         New-Item -ItemType Directory -Path $iconsDst -Force | Out-Null
-        Copy-Item -Path (Join-Path $iconsSrc "*") -Destination $iconsDst -Recurse -Force
+        Copy-Item -Path (Join-Path $iconsSrc "*.png") -Destination $iconsDst -Force
         $copiedIcons = $true
     }
 }

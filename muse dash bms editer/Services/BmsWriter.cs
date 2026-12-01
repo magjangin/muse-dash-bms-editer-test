@@ -66,13 +66,13 @@ public static class BmsWriter
         // 들어 있어서, 저장하면 #WAV01 이 두 줄로 늘어났다. 저장할 때마다 늘어나고,
         // 재생과 파일이 서로 다른 파일을 가리키게 된다.
         var uniqueWavItems = wavItems
-            .GroupBy(w => w.Key, StringComparer.OrdinalIgnoreCase)
+            .Select(w => (PaddedKey: w.Key.PadLeft(keyWidth, '0'), Item: w))
+            .GroupBy(x => x.PaddedKey, StringComparer.OrdinalIgnoreCase)
             .Select(g => g.Last())
-            .OrderBy(w => w.Key, StringComparer.OrdinalIgnoreCase);
+            .OrderBy(x => x.PaddedKey, StringComparer.OrdinalIgnoreCase);
 
-        foreach (var wav in uniqueWavItems)
+        foreach (var (key, wav) in uniqueWavItems)
         {
-            var key = wav.Key.PadLeft(keyWidth, '0');
             sb.Append("#WAV").Append(key).Append(' ').Append(ResolveOutputPath(wav, outputDirectory)).Append(nl);
         }
         sb.Append(nl);

@@ -90,17 +90,23 @@ BPM 변화도 마디 길이 변화도 없는 차트에서는 v0.2.1부터 **O(1)
 BPM 이 높으면 같은 칸이 더 이른 시각이 되어 **격자가 촘촘해지고**, 낮으면 **성겨집니다.**
 
 ```csharp
-// TimelineControlBase.EnumerateGridLines — 음원이 있을 때
+// TimelineControlBase.EnumerateGridLines — 음원이 있을 때 (뷰포트 컬링 + 고BPM 루프 가드 포함)
 var timeline = EffectiveTimeline;
+var prevSeconds = -1.0;
 
 for (var index = 0; ; index++)
 {
-    var seconds = timeline.SecondsAt((double)index / split);
-    if (seconds > DurationSeconds)
+    var measurePosition = (double)index / split;
+    if (measurePosition > BmsParser.MaxMeasureNumber + 1)
         yield break;
 
+    var seconds = timeline.SecondsAt(measurePosition);
+    if (seconds > DurationSeconds || seconds <= prevSeconds)
+        yield break;
+    prevSeconds = seconds;
+
     var position = ToTimelinePosition(seconds / DurationSeconds, timelineLength);
-    // ... 마디선 / 박자선 / 보조선을 가려 GridLine 으로 내놓는다
+    // visibleRange 안의 마디선 / 박자선 / 보조선을 가려 GridLine 으로 내놓는다
 }
 ```
 

@@ -139,10 +139,11 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             return null;
 
         var step = 240.0 / Bpm / 16.0;
+        var halfRange = Math.Min(step / 2, 0.2);
         var best = 0.0;
         var bestScore = double.MaxValue;
 
-        for (var candidate = -step / 2; candidate <= step / 2; candidate += 0.0005)
+        for (var candidate = -halfRange; candidate <= halfRange; candidate += 0.0005)
         {
             var score = 0.0;
             foreach (var sec in strongSeconds)

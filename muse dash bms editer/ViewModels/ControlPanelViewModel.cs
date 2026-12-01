@@ -200,9 +200,11 @@ public sealed partial class ControlPanelViewModel : NoteStatsViewModel
         var matches = FindNotesUsing(wav.Key);
         if (!await ConfirmBulkAsync(matches.Count, $"#{target} 로 바꿉니다"))
         {
+            if (IsDisposed) return;
             StatusMessage = "바꾸지 않았습니다.";
             return;
         }
+        if (IsDisposed) return;
 
         var changed = Owner.ReplaceWavKey(matches, target);
 
@@ -246,9 +248,11 @@ public sealed partial class ControlPanelViewModel : NoteStatsViewModel
 
         if (!proceed)
         {
+            if (IsDisposed) return;
             StatusMessage = "지우지 않았습니다.";
             return;
         }
+        if (IsDisposed) return;
 
         var removed = Owner.DeleteNotes(matches);
         StatusMessage = $"#{wav.Key} 를 쓰던 노트 {removed}개를 지웠습니다.";

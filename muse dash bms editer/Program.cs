@@ -42,7 +42,7 @@ internal class Program
 
         try
         {
-            var startupPath = args.FirstOrDefault(IsChartFile);
+            var startupPath = args.FirstOrDefault(IsChartFile) is { } p ? Path.GetFullPath(p) : null;
 
             using var mutex = new Mutex(initiallyOwned: true, SingleInstanceMutexName, out var createdNew);
             if (!createdNew && TryForwardToRunningInstance(startupPath))
@@ -118,7 +118,7 @@ internal class Program
     }
 
     // 탐색기 연결로 넘어온 인자 중 실제 차트 파일만 골라낸다.
-    private static bool IsChartFile(string path)
+    internal static bool IsChartFile(string path)
         => File.Exists(path) && FileAssociation.Extensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase);
 
     // Avalonia configuration, don't remove; also used by visual designer.

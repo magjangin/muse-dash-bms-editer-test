@@ -251,7 +251,7 @@ public static partial class BmsParser
                 chart.PreservedLines.Add(new BmsRawLine
                 {
                     Text = line,
-                    Measure = -1,
+                    Measure = currentBranchId > 0 ? currentMeasure : -1,
                     Order = lineIndex,
                     BranchId = currentBranchId,
                 });
@@ -765,10 +765,7 @@ public static partial class BmsParser
     private static (string[] Lines, Encoding Encoding) DecodeLegacy(
         byte[] bytes, string directory, Lazy<Dictionary<string, string>> fileNameIndex)
     {
-        Encoding? bestEncoding = null;
-        string[]? bestLines = null;
-        var bestResolved = -1;
-        var bestScore = int.MinValue;
+        var candidates = new List<(Encoding Encoding, string[] Lines, int DirectResolved, int Score)>(2);
 
         foreach (var codePage in new[] { 932, 949 })
         {
@@ -784,28 +781,51 @@ public static partial class BmsParser
 
             var text = candidate.GetString(bytes);
             var lines = SplitLines(text);
-            var resolved = CountResolvableMedia(lines, directory, fileNameIndex);
+            var directResolved = CountResolvableMedia(lines, directory, fileNameIndex: null);
             var score = ScoreLegacyText(text);
-
-            if (resolved > bestResolved || (resolved == bestResolved && score > bestScore))
-            {
-                bestEncoding = candidate;
-                bestLines = lines;
-                bestResolved = resolved;
-                bestScore = score;
-            }
+            candidates.Add((candidate, lines, directResolved, score));
         }
 
-        if (bestEncoding is null || bestLines is null)
+        if (candidates.Count == 0)
         {
             // CodePages 공급자가 없는 환경. 손실을 감수하고라도 읽기는 해야 한다.
             return (SplitLines(Encoding.UTF8.GetString(bytes)), DefaultEncoding);
         }
 
-        return (bestLines, bestEncoding);
+        // 두 인코딩 모두 직접 경로로 찾은 파일이 없을 때만(실제로 파일들이 하위 폴더에 흩어진 경우) 인덱스를 연다.
+        var allDirectMiss = true;
+        foreach (var c in candidates)
+        {
+            if (c.DirectResolved > 0)
+            {
+                allDirectMiss = false;
+                break;
+            }
+        }
+
+        var best = candidates[0];
+        var bestResolved = allDirectMiss
+            ? CountResolvableMedia(best.Lines, directory, fileNameIndex)
+            : best.DirectResolved;
+
+        for (var i = 1; i < candidates.Count; i++)
+        {
+            var cur = candidates[i];
+            var resolved = allDirectMiss
+                ? CountResolvableMedia(cur.Lines, directory, fileNameIndex)
+                : cur.DirectResolved;
+
+            if (resolved > bestResolved || (resolved == bestResolved && cur.Score > best.Score))
+            {
+                best = cur;
+                bestResolved = resolved;
+            }
+        }
+
+        return (best.Lines, best.Encoding);
     }
 
-    private static int CountResolvableMedia(string[] lines, string directory, Lazy<Dictionary<string, string>> fileNameIndex)
+    private static int CountResolvableMedia(string[] lines, string directory, Lazy<Dictionary<string, string>>? fileNameIndex)
     {
         var found = 0;
 
@@ -831,7 +851,7 @@ public static partial class BmsParser
                     continue;
                 }
 
-                if (fileNameIndex.Value.ContainsKey(Path.GetFileName(mediaPath)))
+                if (fileNameIndex is not null && fileNameIndex.Value.ContainsKey(Path.GetFileName(mediaPath)))
                     found++;
             }
             catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)

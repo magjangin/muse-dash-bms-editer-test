@@ -320,8 +320,11 @@ public partial class MainWindow
                 .Where(p => string.Equals(Path.GetExtension(p), ".wav", StringComparison.OrdinalIgnoreCase))
                 .ToArray();
 
-            if (chartPath is not null)
-                await OpenChartPathAsync(vm, chartPath, loadFolderAudio: oggPath is null, loadFolderVideo: videoPath is null);
+            if (chartPath is not null
+                && !await OpenChartPathAsync(vm, chartPath, loadFolderAudio: oggPath is null, loadFolderVideo: videoPath is null))
+            {
+                return;
+            }
 
             if (oggPath is not null)
             {
@@ -348,7 +351,8 @@ public partial class MainWindow
     // 다른 프로그램에서 돌아왔을 때 차트가 밖에서 바뀌었으면 알린다.
     private async void OnWindowActivated(object? sender, EventArgs e)
     {
-        if (_isCheckingExternalChange || DataContext is not MainWindowViewModel vm || !vm.ShouldNotifyExternalChange())
+        if (!_startupCompleted || _isClosingDialogOpen || _isFileDialogOpen || _isCheckingExternalChange
+            || DataContext is not MainWindowViewModel vm || !vm.ShouldNotifyExternalChange())
             return;
 
         _isCheckingExternalChange = true;
@@ -427,17 +431,36 @@ public partial class MainWindow
             "키음 표 가져오기");
     }
 
+    private (double Ratio, double InView)? _pendingZoomAnchor;
+
     // Ctrl+휠: 마우스가 가리키는 자리를 그대로 둔 채 세로 줌을 바꾼다.
     private void OnEditorWheelTunnel(object? sender, PointerWheelEventArgs e)
     {
         if (!e.KeyModifiers.HasFlag(KeyModifiers.Control) || DataContext is not MainWindowViewModel vm)
             return;
 
-        var pointer = e.GetPosition(EditorSurface);
-        var offset = EditorScrollViewer.Offset;
-        var along = vm.IsHorizontalView ? pointer.X : pointer.Y;
-        var inView = along - (vm.IsHorizontalView ? offset.X : offset.Y);
-        var ratio = along / Math.Max(1.0, GetTimelineLength(vm));
+        if (_pendingZoomAnchor is null)
+        {
+            var pointer = e.GetPosition(EditorSurface);
+            var offset = EditorScrollViewer.Offset;
+            var along = vm.IsHorizontalView ? pointer.X : pointer.Y;
+            var inView = along - (vm.IsHorizontalView ? offset.X : offset.Y);
+            var ratio = along / Math.Max(1.0, GetTimelineLength(vm));
+            _pendingZoomAnchor = (ratio, inView);
+
+            // 새 길이는 레이아웃이 끝나야 스크롤에 반영된다. 빠른 연속 휠은 최초 기준점을 유지해 한 번에 맞춘다.
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (_pendingZoomAnchor is not { } anchor)
+                    return;
+                _pendingZoomAnchor = null;
+
+                var target = (anchor.Ratio * GetTimelineLength(vm)) - anchor.InView;
+                EditorScrollViewer.Offset = vm.IsHorizontalView
+                    ? new Vector(Math.Max(0, target), EditorScrollViewer.Offset.Y)
+                    : new Vector(EditorScrollViewer.Offset.X, Math.Max(0, target));
+            }, DispatcherPriority.Background);
+        }
 
         vm.VerticalZoom = Math.Clamp(
             vm.VerticalZoom * Math.Pow(1.15, e.Delta.Y),
@@ -445,14 +468,5 @@ public partial class MainWindow
             MainWindowViewModel.MaxVerticalZoom);
 
         e.Handled = true;
-
-        // 새 길이는 레이아웃이 끝나야 스크롤에 반영된다.
-        Dispatcher.UIThread.Post(() =>
-        {
-            var target = (ratio * GetTimelineLength(vm)) - inView;
-            EditorScrollViewer.Offset = vm.IsHorizontalView
-                ? new Vector(Math.Max(0, target), EditorScrollViewer.Offset.Y)
-                : new Vector(EditorScrollViewer.Offset.X, Math.Max(0, target));
-        }, DispatcherPriority.Background);
     }
 }

@@ -99,7 +99,8 @@ public sealed partial class OggAudioPlayer : IDisposable
         if (byteCount <= 0)
             return;
 
-        ThrowIfFailed(WaveOutOpen(out _waveOut, -1, ref format, IntPtr.Zero, IntPtr.Zero, 0));
+        ThrowIfFailed(WaveOutOpen(out var handle, -1, ref format, IntPtr.Zero, IntPtr.Zero, 0));
+        _waveOut = handle;
 
         try
         {

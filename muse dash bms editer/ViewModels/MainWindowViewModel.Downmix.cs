@@ -66,6 +66,7 @@ public sealed partial class MainWindowViewModel
     // 실패하면 null 을 돌려주고 LastErrorMessage 에 사유를 담는다.
     public async Task<DownmixReport?> ImportKeyboardChartAsync(string filePath)
     {
+        LastErrorMessage = null;
         KeyboardChart source;
         BmsParseResult parsedSource;
         try
@@ -187,6 +188,10 @@ public sealed partial class MainWindowViewModel
         DownmixResult result)
     {
         var folder = Path.GetDirectoryName(sourcePath) ?? string.Empty;
+
+        // 이전 곡 음원·재생 상태가 남아 새 차트의 MeasureCount 를 부풀리거나 오디오 디코드 중 옛 곡이 울리지 않게 먼저 비운다.
+        StopPlayback(resetCursor: true);
+        ClearAudio();
 
         _history.UpdateBaselineDocument(TakeSnapshot("", includeDocument: true).Document!);
         _isRestoringHistory = true;
