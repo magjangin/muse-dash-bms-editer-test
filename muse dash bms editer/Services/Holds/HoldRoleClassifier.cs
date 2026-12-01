@@ -94,7 +94,13 @@ internal static class HoldRoleClassifier
                     return (HoldRole.None, HoldRole.None);
 
                 if (label == HoldRole.None)
+                {
                     label = LabelOf(role, name);
+                    // stripSuffixes 가 정의된 FileNameBase 규칙(예: UNBEATABLE ' end')에서
+                    // 끝 표식이 없고 별도 라벨도 없으면 시작 표식(Head)으로 간주한다.
+                    if (label == HoldRole.None && role.StripSuffixes.Count > 0)
+                        label = HoldRole.Head;
+                }
 
                 return (HoldRole.Member, label);
             }
@@ -140,11 +146,19 @@ internal static class UidTypeResolver
     public static string? Resolve(UidTable table, string wavText)
     {
         var name = HoldRoleClassifier.FileNameWithoutExtension(wavText);
-        var lower = name.ToLowerInvariant();
 
         var regex = Patterns.GetOrAdd(table.Pattern, p => new Regex(p, RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1)));
-        var match = regex.Match(name);
-        var uid = match.Success ? match.Groups[match.Groups.Count > 1 ? 1 : 0].Value : null;
+        string? uid = null;
+        try
+        {
+            var match = regex.Match(name);
+            if (match.Success)
+                uid = match.Groups[match.Groups.Count > 1 ? 1 : 0].Value;
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            uid = null;
+        }
 
         string? type = null;
         var resolved = false;
@@ -184,7 +198,7 @@ internal static class UidTypeResolver
 
         foreach (var keyword in table.BlockingKeywords)
         {
-            if (keyword.Length > 0 && lower.Contains(keyword, StringComparison.OrdinalIgnoreCase))
+            if (keyword.Length > 0 && name.Contains(keyword, StringComparison.OrdinalIgnoreCase))
                 return table.BlockingType;
         }
 
@@ -193,7 +207,7 @@ internal static class UidTypeResolver
 
         foreach (var fallback in table.NameFallbacks)
         {
-            var hit = fallback.Keywords.Any(k => k.Length > 0 && lower.Contains(k, StringComparison.OrdinalIgnoreCase))
+            var hit = fallback.Keywords.Any(k => k.Length > 0 && name.Contains(k, StringComparison.OrdinalIgnoreCase))
                 || (fallback.UidPrefix.Length > 0 && uid is not null
                     && uid.StartsWith(fallback.UidPrefix, StringComparison.Ordinal))
                 || (fallback.UidTypeCode.Length > 0 && uid is not null

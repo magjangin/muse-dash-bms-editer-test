@@ -91,7 +91,7 @@ public sealed partial class MainWindowViewModel
         }
 
         // 원본 WAV는 BGM에서도 참조할 수 있으므로 보존하고, 뮤즈 대시 노트 정의는 빈 번호에 새로 적는다.
-        var targetWavs = new Dictionary<string, string>(parsedSource.Chart.WavTable);
+        var targetWavs = new Dictionary<string, string>(parsedSource.Chart.WavTable, StringComparer.OrdinalIgnoreCase);
         var keys = MuseDashKeyResolver.CreateDefinitions(
             targetWavs, WavKey.WidthOf(parsedSource.Chart), out var keyFailure, KeyboardImportSpeed);
 
@@ -142,6 +142,10 @@ public sealed partial class MainWindowViewModel
                 audio = Path.GetFileName(audioPath);
             else
                 warning = $"음원 {Path.GetFileName(audioPath)} 을(를) 열지 못했습니다. {LastErrorMessage}";
+        }
+        else
+        {
+            ClearAudio();
         }
 
         var videoPath = FolderMedia.FindBestFile(folder, FolderMedia.VideoExtensions);
@@ -219,6 +223,12 @@ public sealed partial class MainWindowViewModel
 
             Chart.Notes.Clear();
             Chart.Notes.AddRange(result.Notes);
+
+            // 새 건반 BMS 로 문서를 갈아끼웠으므로 이전 차트 경로 연결을 끊어 Ctrl+S 실덮어쓰기를 방지한다.
+            CurrentFilePath = null;
+            _fileStamp = null;
+            _externalChangeNotified = null;
+            _originalBackedUpPath = null;
 
             // 마디 수는 줄이지 않고 필요한 만큼만 늘린다.
             UpdateMeasureCountFromAudio();

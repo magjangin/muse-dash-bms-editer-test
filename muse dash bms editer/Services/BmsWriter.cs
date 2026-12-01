@@ -24,7 +24,8 @@ public static class BmsWriter
         IReadOnlyList<BmsWavItem> wavItems,
         string outputFilePath)
     {
-        var sb = new StringBuilder();
+        var estimatedBytes = (chart.Notes.Count * 16) + (wavItems.Count * 48) + (chart.PreservedLines.Count * 32) + 256;
+        var sb = new StringBuilder(estimatedBytes);
         var nl = string.IsNullOrEmpty(chart.NewLine) ? "\r\n" : chart.NewLine;
 
         // 값이 빈 헤더는 아예 쓰지 않는다.
@@ -35,7 +36,8 @@ public static class BmsWriter
         AppendIfPresent(sb, "#GENRE", genre, nl);
 
         // BPM·PLAYER·RANK 는 재생에 반드시 필요한 값이라 비어 있을 수 없다. 늘 쓴다.
-        sb.Append("#BPM ").Append(bpm.ToString("0.######", CultureInfo.InvariantCulture)).Append(nl);
+        var safeBpm = double.IsFinite(bpm) && bpm > 0 ? bpm : 120.0;
+        sb.Append("#BPM ").Append(safeBpm.ToString("0.######", CultureInfo.InvariantCulture)).Append(nl);
         sb.Append("#PLAYER ").Append((player + 1).ToString(CultureInfo.InvariantCulture)).Append(nl);
         sb.Append("#RANK ").Append(rank.ToString(CultureInfo.InvariantCulture)).Append(nl);
 
@@ -103,6 +105,8 @@ public static class BmsWriter
             }
         }
 
+        var branchOpeners = BuildBranchOpeners(chart.PreservedLines);
+
         var groups = chart.Notes
             .GroupBy(n => (n.Measure, n.BranchId, n.LaneId))
             .OrderBy(g => g.Key.Measure)
@@ -120,7 +124,7 @@ public static class BmsWriter
 
             var measureTag = group.Key.Measure.ToString("000", CultureInfo.InvariantCulture);
             var branchOrder = group.Key.BranchId > 0
-                ? BranchNoteOrder(notes, group.Key.BranchId, chart.PreservedLines)
+                ? BranchNoteOrder(notes, group.Key.BranchId, branchOpeners)
                 : 0;
             var lIndex = laneOrder.TryGetValue(group.Key.LaneId, out var o) ? o + 1 : 100;
 
@@ -208,21 +212,37 @@ public static class BmsWriter
         return index < sortedOrders.Count && sortedOrders[index] < to;
     }
 
+    private static Dictionary<int, int> BuildBranchOpeners(IReadOnlyList<BmsRawLine> preservedLines)
+    {
+        var openers = new Dictionary<int, int>();
+        foreach (var raw in preservedLines)
+        {
+            if (!raw.IsControlFlow || raw.BranchId <= 0)
+                continue;
+
+            if (!openers.TryGetValue(raw.BranchId, out var current) || raw.Order < current)
+                openers[raw.BranchId] = raw.Order;
+        }
+        return openers;
+    }
+
     // 갈래 안 노트 묶음이 원문 몇 번째 줄 자리에 들어가는지.
     // 파일에서 읽은 노트는 원래 줄 번호를 들고 있다. 없으면 그 갈래를 연 제어 줄 바로 뒤에 둔다.
-    private static double BranchNoteOrder(IReadOnlyList<BmsNote> notes, int branchId, IReadOnlyList<BmsRawLine> preservedLines)
+    private static double BranchNoteOrder(
+        IReadOnlyList<BmsNote> notes,
+        int branchId,
+        IReadOnlyDictionary<int, int> branchOpeners)
     {
-        var sourceOrder = notes.Where(n => n.SourceLineOrder > 0).Select(n => n.SourceLineOrder).DefaultIfEmpty(0).Min();
-        if (sourceOrder > 0)
+        var sourceOrder = int.MaxValue;
+        foreach (var note in notes)
+        {
+            if (note.SourceLineOrder > 0 && note.SourceLineOrder < sourceOrder)
+                sourceOrder = note.SourceLineOrder;
+        }
+        if (sourceOrder < int.MaxValue)
             return sourceOrder;
 
-        var opener = preservedLines
-            .Where(raw => raw.IsControlFlow && raw.BranchId == branchId)
-            .Select(raw => raw.Order)
-            .DefaultIfEmpty(-1)
-            .Min();
-
-        return opener >= 0 ? opener + 0.5 : int.MaxValue;
+        return branchOpeners.TryGetValue(branchId, out var opener) ? opener + 0.5 : int.MaxValue;
     }
 
     private static void AppendIfPresent(StringBuilder sb, string tag, string value, string nl)
@@ -337,6 +357,9 @@ public static class BmsWriter
         }
     }
 
+    // 소인수가 2·3 뿐인 분모는 더 작은 5·7·11 등의 배수가 될 수 없으므로 먼저 검사해도 최소 분모가 보장된다.
+    private static readonly int[] FastMusicalDenominators = [1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64, 96, 128, 192, 384];
+
     private static int ToDenominator(double value, int maxDenominator)
     {
         if (!double.IsFinite(value) || value <= 0)
@@ -346,10 +369,27 @@ public static class BmsWriter
         if (value <= 1e-9)
             return 1;
 
+        // 마디 끝에 아주 가까운 값(예: 0.9999995)이 분모 1 로 반올림돼 슬롯 0(마디 시작)으로
+        // 되돌아가는 일을 막는다.
+        if (value >= 1.0 - 1e-9)
+            return maxDenominator;
+
+        foreach (var denominator in FastMusicalDenominators)
+        {
+            if (denominator > maxDenominator)
+                break;
+
+            var numerator = value * denominator;
+            var rounded = Math.Round(numerator);
+            if (rounded < denominator && Math.Abs(numerator - rounded) < 1e-6)
+                return denominator;
+        }
+
         for (var denominator = 1; denominator <= maxDenominator; denominator++)
         {
             var numerator = value * denominator;
-            if (Math.Abs(numerator - Math.Round(numerator)) < 1e-6)
+            var rounded = Math.Round(numerator);
+            if (rounded < denominator && Math.Abs(numerator - rounded) < 1e-6)
                 return denominator;
         }
 

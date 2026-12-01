@@ -49,7 +49,7 @@ public static class SceneUid
 
     public static string FileNameOf(string wavText)
     {
-        var cut = wavText.LastIndexOfAny(new[] { '\\', '/' });
+        var cut = wavText.AsSpan().LastIndexOfAny('\\', '/');
         return cut < 0 ? wavText : wavText[(cut + 1)..];
     }
 }
@@ -103,6 +103,8 @@ public sealed partial class SceneWavResolver
     private readonly HashSet<string> _usedKeys = new(StringComparer.OrdinalIgnoreCase);
     private readonly WavEntry? _toggleTemplate;
     private readonly int _keyWidth;
+    private readonly int _maxKeyValue;
+    private int _nextFreeValue = 1;
     private readonly string? _chartFolder;
     private readonly Func<string, bool> _fileExists;
 
@@ -113,8 +115,13 @@ public sealed partial class SceneWavResolver
         string? chartFolder,
         Func<string, bool> fileExists)
     {
-        // 키 순서로 둔다. 같은 이름이 여러 번 적혀 있으면 앞 번호를 고르게 된다.
-        var ordered = wavs.OrderBy(w => w.Key, StringComparer.OrdinalIgnoreCase).ToList();
+        // 같은 번호가 두 번 정의돼 있으면 저장할 때처럼 마지막 것을 쓰고,
+        // 키 순서로 두어 같은 이름이 여러 번 적혀 있으면 앞 번호를 고르게 한다.
+        var deduped = new Dictionary<string, BmsWavItem>(StringComparer.OrdinalIgnoreCase);
+        foreach (var wav in wavs)
+            deduped[wav.Key] = wav;
+
+        var ordered = deduped.Values.OrderBy(w => w.Key, StringComparer.OrdinalIgnoreCase).ToList();
         foreach (var wav in ordered)
         {
             var text = TextOf(wav);
@@ -122,7 +129,6 @@ public sealed partial class SceneWavResolver
             var toggleTarget = uid is not null && uid.StartsWith("0004", StringComparison.Ordinal) ? uid[4..] : null;
             var entry = new WavEntry(wav, text, uid, toggleTarget);
 
-            // 같은 번호가 두 번 정의돼 있으면 저장할 때처럼 마지막 것을 쓴다.
             _byKey[wav.Key] = entry;
             _keyByText.TryAdd(Normalize(text), wav.Key);
 
@@ -143,6 +149,7 @@ public sealed partial class SceneWavResolver
         _usedKeys.UnionWith(usedKeys);
         _usedKeys.UnionWith(_byKey.Keys);
         _keyWidth = keyWidth;
+        _maxKeyValue = WavKey.MaxValue(keyWidth);
         _chartFolder = chartFolder;
         _fileExists = fileExists;
     }
@@ -292,7 +299,11 @@ public sealed partial class SceneWavResolver
             return null;
         }
 
-        var number = int.Parse(targetScene, CultureInfo.InvariantCulture);
+        if (!int.TryParse(targetScene, NumberStyles.Integer, CultureInfo.InvariantCulture, out var number))
+        {
+            failure = $"올바른 씬 번호가 아닙니다: {targetScene}";
+            return null;
+        }
         var text = $"씬 전환 wav 폴더\\{targetUid}_{number}번 씬 전환_dt0.wav";
         var newKey = AddDefinition(text, Path.Combine(_chartFolder, text), isPathGuessed: false);
         if (newKey is null)
@@ -340,6 +351,15 @@ public sealed partial class SceneWavResolver
         Created.Add(wav);
         _byKey[key] = entry;
         _keyByText.TryAdd(Normalize(text), key);
+        if (uid is not null)
+        {
+            if (!_byUid.TryGetValue(uid, out var list))
+            {
+                list = new List<WavEntry>(1);
+                _byUid[uid] = list;
+            }
+            list.Add(entry);
+        }
 
         if (!_fileExists(filePath))
             MissingFiles++;
@@ -349,10 +369,10 @@ public sealed partial class SceneWavResolver
 
     private string? NextFreeKey()
     {
-        // 00 / 000 은 "빈 자리"라 1부터 센다.
-        for (var value = 1; value <= WavKey.MaxValue(_keyWidth); value++)
+        // 00 / 000 은 "빈 자리"라 1부터 커서를 전진시키며 찾는다.
+        while (_nextFreeValue <= _maxKeyValue)
         {
-            var key = WavKey.Format(value, _keyWidth);
+            var key = WavKey.Format(_nextFreeValue++, _keyWidth);
             if (_usedKeys.Add(key))
                 return key;
         }
@@ -385,7 +405,7 @@ public sealed partial class SceneWavResolver
         if (string.IsNullOrEmpty(path))
             return path;
 
-        var cut = path.LastIndexOfAny(new[] { '\\', '/' });
+        var cut = path.AsSpan().LastIndexOfAny('\\', '/');
         var folder = cut < 0 ? "" : path[..(cut + 1)];
         var name = cut < 0 ? path : path[(cut + 1)..];
 
@@ -402,7 +422,7 @@ public sealed partial class SceneWavResolver
 
         if (rewriteFolder && folder.Length > 1)
         {
-            var parentCut = folder.LastIndexOfAny(new[] { '\\', '/' }, folder.Length - 2);
+            var parentCut = folder.AsSpan(0, folder.Length - 1).LastIndexOfAny('\\', '/');
             var parent = parentCut < 0 ? "" : folder[..(parentCut + 1)];
             var last = parentCut < 0 ? folder : folder[(parentCut + 1)..];
             folder = parent + ReplaceSceneNumber(last, fromScene, toScene);

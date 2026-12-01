@@ -130,7 +130,7 @@ public sealed partial class MainWindowViewModel
         _lastPlaybackPositionSeconds = Math.Max(_lastPlaybackPositionSeconds, currentSec);
 
         if (finished || PlaybackPositionSeconds >= OggDurationSeconds)
-            StopPlayback(resetCursor: false);
+            StopPlayback(resetCursor: false, stopKeySounds: false);
     }
 
     // 타이머가 한참 늦게 돌면(모달 창·큰 차트 열기·디스크 대기로 UI 스레드가 막힘) 그 사이의
@@ -184,11 +184,11 @@ public sealed partial class MainWindowViewModel
         }
     }
 
-    private void StopPlayback(bool resetCursor)
+    private void StopPlayback(bool resetCursor, bool stopKeySounds = true)
     {
         // 재생을 멈췄는데 긴 키음이 끝까지 남아 울리면 멈춘 것처럼 들리지 않는다.
-        // 재생 중일 때만 끊는다. 키음 팔레트에서 미리 듣는 소리까지 끊으면 안 된다.
-        if (IsPlaying)
+        // 수동 정지 시에만 끊고, 곡 자연 종료 시에는 마지막 노트 키음이 끝까지 울리게 둔다.
+        if (stopKeySounds && IsPlaying)
             _keySoundPlayer.StopAll();
 
         _playbackTimer.Stop();

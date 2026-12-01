@@ -28,21 +28,25 @@ public sealed class ChartTimeline
     private readonly Dictionary<int, List<BpmChange>> _changesByMeasure;
 
     // 마디 경계의 누적 시각과 그 순간의 BPM. 필요한 만큼만 늘려 가며 채운다.
-    // UI 렌더와 백그라운드(오디오/분석)에서 동시에 호출될 수 있어 잠금으로 보호한다.
+    // 이미 채워진 구간의 조회는 불변 스냅샷을 락 없이 읽고, 확장이 필요할 때만 _gate 를 잡는다.
+    private sealed record MeasureCacheSnapshot(double[] StartSeconds, double[] BpmAtStart);
+
     private readonly object _gate = new();
     private readonly List<double> _measureStartSeconds = new() { 0.0 };
     private readonly List<double> _bpmAtMeasureStart;
+    private volatile MeasureCacheSnapshot _snapshot;
 
     public ChartTimeline(double baseBpm, IReadOnlyDictionary<int, double> measureLengths, IEnumerable<BpmChange> bpmChanges)
     {
         _baseBpm = double.IsFinite(baseBpm) && baseBpm > 0 ? baseBpm : 120.0;
         _measureLengths = measureLengths
-            .Where(kv => double.IsFinite(kv.Value) && kv.Value > 0)
+            .Where(kv => double.IsFinite(kv.Value) && kv.Value > 0 && Math.Abs(kv.Value - 1.0) > 1e-12)
             .ToDictionary(kv => kv.Key, kv => kv.Value);
         _bpmAtMeasureStart = new List<double> { _baseBpm };
+        _snapshot = new MeasureCacheSnapshot(new[] { 0.0 }, new[] { _baseBpm });
 
         _changesByMeasure = bpmChanges
-            .Where(c => double.IsFinite(c.Bpm) && c.Bpm > 0 && double.IsFinite(c.Position))
+            .Where(c => c.Measure >= 0 && double.IsFinite(c.Bpm) && c.Bpm > 0 && double.IsFinite(c.Position))
             .Select(c => new BpmChange(c.Measure, Math.Clamp(c.Position, 0.0, 1.0), c.Bpm))
             .GroupBy(c => c.Measure)
             .ToDictionary(g => g.Key, g => g.OrderBy(c => c.Position).ToList());
@@ -84,11 +88,20 @@ public sealed class ChartTimeline
 
         double seconds;
         double bpm;
-        lock (_gate)
+        var snap = _snapshot;
+        if (measure < snap.StartSeconds.Length)
         {
-            EnsureBoundaryLocked(measure);
-            seconds = _measureStartSeconds[measure];
-            bpm = _bpmAtMeasureStart[measure];
+            seconds = snap.StartSeconds[measure];
+            bpm = snap.BpmAtStart[measure];
+        }
+        else
+        {
+            lock (_gate)
+            {
+                EnsureBoundaryLocked(measure);
+                seconds = _measureStartSeconds[measure];
+                bpm = _bpmAtMeasureStart[measure];
+            }
         }
         var cursor = 0.0;
 
@@ -126,11 +139,22 @@ public sealed class ChartTimeline
         int measure;
         double remaining;
         double bpm;
-        lock (_gate)
+        var snap = _snapshot;
+        var lastKnownIndex = snap.StartSeconds.Length - 1;
+        if (seconds < snap.StartSeconds[lastKnownIndex] || lastKnownIndex >= MaxMeasure)
         {
-            measure = FindMeasureContainingLocked(seconds);
-            remaining = seconds - _measureStartSeconds[measure];
-            bpm = _bpmAtMeasureStart[measure];
+            measure = BinarySearchMeasure(snap.StartSeconds, lastKnownIndex, seconds);
+            remaining = seconds - snap.StartSeconds[measure];
+            bpm = snap.BpmAtStart[measure];
+        }
+        else
+        {
+            lock (_gate)
+            {
+                measure = FindMeasureContainingLocked(seconds);
+                remaining = seconds - _measureStartSeconds[measure];
+                bpm = _bpmAtMeasureStart[measure];
+            }
         }
         var cursor = 0.0;
 
@@ -165,6 +189,24 @@ public sealed class ChartTimeline
     //
     // 예전에는 0마디부터 한 칸씩 훑었다. 격자를 화면에 보이는 구간부터 그리려면
     // 렌더마다 이 값을 물어야 해서, 긴 곡에서는 여기가 그대로 병목이 된다.
+    private static int BinarySearchMeasure(IReadOnlyList<double> starts, int high, double seconds)
+    {
+        if (high <= 0 || starts[0] >= seconds)
+            return 0;
+
+        var low = 1;
+        while (low < high)
+        {
+            var mid = low + ((high - low) / 2);
+            if (starts[mid] > seconds)
+                high = mid;
+            else
+                low = mid + 1;
+        }
+
+        return starts[low] > seconds ? low - 1 : low;
+    }
+
     private int FindMeasureContainingLocked(double seconds)
     {
         // seconds 를 넘는 경계가 나올 때까지 두 배씩 늘린다.
@@ -175,21 +217,7 @@ public sealed class ChartTimeline
             EnsureBoundaryLocked(known);
         }
 
-        if (known <= 0 || _measureStartSeconds[0] >= seconds)
-            return 0;
-
-        var low = 1;
-        var high = known;
-        while (low < high)
-        {
-            var mid = low + ((high - low) / 2);
-            if (_measureStartSeconds[mid] > seconds)
-                high = mid;
-            else
-                low = mid + 1;
-        }
-
-        return _measureStartSeconds[low] > seconds ? low - 1 : low;
+        return BinarySearchMeasure(_measureStartSeconds, known, seconds);
     }
 
     // 마디 안에서 measureFraction 만큼이 차지하는 시간. BPM 이 일정한 구간에서만 쓴다.
@@ -206,6 +234,9 @@ public sealed class ChartTimeline
     // 아직 안 구한 마디 경계까지 이어서 채운다. (호출자가 _gate 를 잡고 있어야 한다)
     private void EnsureBoundaryLocked(int measure)
     {
+        if (_measureStartSeconds.Count > measure)
+            return;
+
         while (_measureStartSeconds.Count <= measure)
         {
             var previous = _measureStartSeconds.Count - 1;
@@ -233,5 +264,7 @@ public sealed class ChartTimeline
             _measureStartSeconds.Add(start);
             _bpmAtMeasureStart.Add(bpm);
         }
+
+        _snapshot = new MeasureCacheSnapshot(_measureStartSeconds.ToArray(), _bpmAtMeasureStart.ToArray());
     }
 }

@@ -117,7 +117,8 @@ public static class NoteIconImporter
 
         foreach (var root in roots)
         {
-            var found = SearchShallow(root, depth: 3);
+            var remaining = 2000;
+            var found = SearchShallow(root, depth: 3, ref remaining);
             if (found is not null)
                 return found;
         }
@@ -125,23 +126,34 @@ public static class NoteIconImporter
         return null;
     }
 
-    private static string? SearchShallow(string folder, int depth)
+    private static string? SearchShallow(string folder, int depth, ref int remainingDirectories)
     {
-        if (depth < 0 || !Directory.Exists(folder))
+        if (depth < 0 || remainingDirectories <= 0 || !Directory.Exists(folder))
             return null;
+
+        remainingDirectories--;
 
         try
         {
             if (LooksLikeSource(folder))
                 return folder;
 
-            foreach (var child in Directory.EnumerateDirectories(folder))
+            var options = new EnumerationOptions
             {
+                AttributesToSkip = FileAttributes.ReparsePoint | FileAttributes.System | FileAttributes.Hidden,
+                IgnoreInaccessible = true,
+            };
+
+            foreach (var child in Directory.EnumerateDirectories(folder, "*", options))
+            {
+                if (remainingDirectories <= 0)
+                    break;
+
                 var name = Path.GetFileName(child);
                 if (name.StartsWith('.') || name.StartsWith('$'))
                     continue;
 
-                var found = SearchShallow(child, depth - 1);
+                var found = SearchShallow(child, depth - 1, ref remainingDirectories);
                 if (found is not null)
                     return found;
             }
@@ -238,8 +250,8 @@ public static class NoteIconImporter
                     continue;
                 }
 
-                File.Copy(file, Path.Combine(target, uid + ".png"), overwrite: true);
-                written++;
+                if (TryCopyFileSafe(file, Path.Combine(target, uid + ".png"), warnings))
+                    written++;
             }
 
             progress?.Invoke($"{scene}{kind} {lane}");
@@ -281,15 +293,15 @@ public static class NoteIconImporter
 
             if (sceneChange)
             {
-                File.Copy(file, Path.Combine(target, $"0004{number:00}.png"), overwrite: true);
-                written++;
+                if (TryCopyFileSafe(file, Path.Combine(target, $"0004{number:00}.png"), warnings))
+                    written++;
                 continue;
             }
 
             foreach (var suffix in suffixes)
             {
-                File.Copy(file, Path.Combine(target, prefix(number) + suffix + ".png"), overwrite: true);
-                written++;
+                if (TryCopyFileSafe(file, Path.Combine(target, prefix(number) + suffix + ".png"), warnings))
+                    written++;
             }
         }
 
@@ -404,13 +416,34 @@ public static class NoteIconImporter
         return result;
     }
 
+    private static bool TryCopyFileSafe(string source, string destination, List<string> warnings)
+    {
+        try
+        {
+            if (File.Exists(destination))
+            {
+                var attr = File.GetAttributes(destination);
+                if ((attr & FileAttributes.ReadOnly) != 0)
+                    File.SetAttributes(destination, attr & ~FileAttributes.ReadOnly);
+            }
+
+            File.Copy(source, destination, overwrite: true);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            warnings.Add($"{Path.GetFileName(destination)} 복사 실패: {ex.Message}");
+            return false;
+        }
+    }
+
     // 가로로 아주 긴 그림은 왼쪽(앞) 55%만 남긴다. 아니면 같은 그림을 복사해서 돌려준다.
     public static SKBitmap KeepFrontIfWide(SKBitmap bitmap)
     {
-        if (bitmap.Width < bitmap.Height * WideRatio)
+        if (bitmap.Width <= 0 || bitmap.Height <= 0 || bitmap.Width < bitmap.Height * WideRatio)
             return bitmap.Copy();
 
-        var keep = (int)Math.Round(bitmap.Width * WideKeepFraction);
+        var keep = Math.Max(1, (int)Math.Round(bitmap.Width * WideKeepFraction));
         using var part = new SKBitmap(keep, bitmap.Height, SKColorType.Rgba8888, SKAlphaType.Premul);
         using (var canvas = new SKCanvas(part))
         {

@@ -52,7 +52,10 @@ public static class WavKey
     // 정해진 자릿수에 맞춰 키 문자열을 만든다. ("01", "001")
     public static string Format(int value, int width)
     {
-        var chars = new char[width];
+        ArgumentOutOfRangeException.ThrowIfNegative(value);
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(width, 0);
+
+        Span<char> chars = width <= 16 ? stackalloc char[width] : new char[width];
         for (var i = width - 1; i >= 0; i--)
         {
             chars[i] = Digits[value % 36];

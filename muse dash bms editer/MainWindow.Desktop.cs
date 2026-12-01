@@ -139,7 +139,8 @@ public partial class MainWindow
         }
 
         // 시작하는 동안 두 번째 실행이 넘긴 경로가 있으면 이제 연다.
-        var pending = _deferredExternalOpen ?? App.TakePendingExternalOpen();
+        var appPending = App.TakePendingExternalOpen();
+        var pending = _deferredExternalOpen ?? appPending;
         _deferredExternalOpen = null;
         if (IsChartPath(pending))
             await HandleExternalOpenAsync(pending!);
@@ -320,7 +321,7 @@ public partial class MainWindow
                 .ToArray();
 
             if (chartPath is not null)
-                await OpenChartPathAsync(vm, chartPath);
+                await OpenChartPathAsync(vm, chartPath, loadFolderAudio: oggPath is null, loadFolderVideo: videoPath is null);
 
             if (oggPath is not null)
             {
