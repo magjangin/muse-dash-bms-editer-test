@@ -462,11 +462,11 @@ public sealed class PlaybackAndEditingRegressionTests : IDisposable
     [Fact]
     public void 오류_기록은_쓴_파일의_경로를_돌려준다()
     {
-        var path = CrashLog.Write(new InvalidOperationException("시험용 오류"), "Test");
+        var path = CrashLog.Write(new InvalidOperationException("시험용 오류"), "Test", _directory);
 
         Assert.NotNull(path);
+        Assert.StartsWith(Path.GetFullPath(_directory), Path.GetFullPath(path!), StringComparison.OrdinalIgnoreCase);
         Assert.Contains("시험용 오류", File.ReadAllText(path!));
-        File.Delete(path!);
     }
 
     private static void WriteSilentWav(string path, int frames)

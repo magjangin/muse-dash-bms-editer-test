@@ -59,7 +59,7 @@ public partial class MainWindow
         // 드래그 중에는 커서만 옮기고, 버튼을 뗄 때 한 번만 재생을 옮긴다. (알려진 문제 24번)
         private void OnEditorSurfacePointerReleased(object? sender, PointerReleasedEventArgs e)
         {
-            if (!_isSurfaceScrubbing)
+            if (e.InitialPressMouseButton != MouseButton.Middle || !_isSurfaceScrubbing)
                 return;
 
             _isSurfaceScrubbing = false;

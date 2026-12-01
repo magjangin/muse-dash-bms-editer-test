@@ -14,7 +14,7 @@
 > * **B. 키음 믹싱 재생**: WAV (8/16/24/32bit PCM, IEEE Float, Extensible) 및 OGG 사전 디코딩(`WavDecoder`), `KeySoundPlayer` 네이티브 헤더 직접 제어 기반 다중 채널(`waveOut`) 믹싱 재생 지원 완료 (화음 및 연속 발음 지원).
 > * **D. 렌더링 및 메모리 최적화**: 텍스트 셰이핑(`FormattedText`) 캐싱, `Notes` 배열 할당 제거, `NoteStats` 단일 루프 집계 최적화 완료. (불안정한 수동 뷰포트 컬링은 Skia 캔버스 클리핑으로 대체하여 렌더 무결성 보장)
 > * **F. 🎛️ 컨트롤 패널**: 📊 통계 창(보기 전용)은 그대로 두고, 같은 집계를 물려받은 공구함을 툴바에 더했습니다. 레인/키음 줄을 골라 격자에서 일괄 선택·포커스,
->   키음 미리듣기, 번호 일괄 교체·삭제(확인 후)를 한곳에서 처리합니다. [보류였던 항목](#-되살린-것-통계-창에서-키음으로-노트-찾기)을 되살렸습니다.
+>   키음 미리듣기, 번호 일괄 교체·삭제(확인 후)를 한곳에서 처리합니다. [보류였던 항목](#-되살린-것-집계에서-키음으로-노트-찾기)을 되살렸습니다.
 > 테스트는 107개 → 114개 → 125개로 늘었습니다.
 
 > ✅ **2026-09-20 하루에 들어간 것 셋** (뮤즈 대시 전용화 → [plans/muse_dash_specialization.md](../plans/muse_dash_specialization.md))
@@ -24,7 +24,7 @@
 >   → [guides/keyboard_bms_downmix.md](../guides/keyboard_bms_downmix.md).
 > 테스트는 **224개**로 늘었고, 전부 통과합니다 (2026-09-21 확인).
 
-> 📌 **현재 테스트 수: 518개, 전부 통과** (2026-11-27 `dotnet test` 확인, v0.2.1). 위의 107 → 125 → 224 → 464 → 476 → 493 → 500 → 507 → 511 은 당시 이력입니다.
+> 📌 **현재 테스트 수: 537개, 전부 통과** (2026-12-01 `dotnet test --configuration Release` 확인, v0.2.3). 위의 107 → 125 → 224 → 464 → 476 → 493 → 500 → 507 → 511 → 518 은 당시 이력입니다.
 
 > ✅ **2026-09-21 추가 — 다운믹서가 게임의 화면 배치를 따릅니다**
 > 원본 저장소 `bms editer` 의 `GameOracles.cs`(게임 모드 파서를 옮겨 적은 테스트 오라클)에서
@@ -156,7 +156,7 @@
 | 항목 | 상태 |
 |------|------|
 | 재생 중 격자·파형 전체 다시 그리기 | ✅ **없앰.** 커서·번쩍임·드래그 사각형만 `OverlayLayer` 가 다시 그립니다 |
-| 격자선·노트·파형·온셋 전체 그리기 | ✅ **보이는 구간만.** 앞뒤 256px 여유. 배경은 클릭을 받아야 해서 자르지 않습니다 |
+| 격자선·노트·파형 전체 그리기 | ✅ **보이는 구간만.** 앞뒤 256px 여유. 배경은 클릭을 받아야 해서 자르지 않습니다 (온셋 세로선은 `6c1276f` 에서 제거) |
 | 마디 라벨 `FormattedText` | ✅ **캐시됨.** `OggWaveformControl._measureLabelCache`(마디별) · `NoteGridControl._laneHeaderFormattedTextCache`(레인 머리글) |
 | 노트마다 만들던 지오메트리·브러시·렌더 옵션 | ✅ **없앰** |
 | `MeasurePositionAt` 선형 탐색 | ✅ **이진 탐색** |
@@ -251,7 +251,7 @@
 
 | # | 항목 | 무엇을 확인하나 | 결과 | 확인일 |
 |---|------|----------------|------|--------|
-| 27 | 온셋 마커 위치 | 마커가 실제 타격음과 맞는지 (곡 끝에서 12~15ms 당겨져 있었음) | | |
+| ~~27~~ | ~~온셋 마커 위치~~ | `6c1276f` 에서 파형 위 온셋 세로선 자체를 제거하고 `GridFitAdvisor` 안내로 대체함 | ➖ **제거됨** | — |
 | 2 | 격자에 맞추기 끄기 | 체크를 끄고 격자 사이에 찍으면 그 자리에 남는지 | | |
 | 3 | 수직위치 고정 | 켠 채 방향키로 시간축 이동이 막히고 레인 이동은 되는지 | | |
 | 4 | 잇단음 이동 | 12분할 3잇단음을 16분할에서 옮겨도 잇단음이 유지되는지 | | |
@@ -344,6 +344,11 @@
 | `b784684` | — | `LaneNoteStat` 의 `LaneId` 자리에 `lane.Header` 가 들어가던 문제 → 채널 번호와 표시 이름을 따로 들고 있습니다 |
 | `b784684` | — | base-36 키음 번호 규칙이 뷰모델마다 한 벌씩 복사돼 있던 문제 → `Services/WavKey` 한 곳으로 |
 | `b784684` | — | 격자의 선택 노트 강조색을 노랑 → **빨강**으로 (드래그 선택 사각형은 노랑 그대로) |
+| `v0.2.3` | — | 전수 감사·병목 해결·안정성/도구/빌드 개선: `KeySoundPlayer` 락 밖 믹싱/클램핑 및 0샘플 무음 폴백 차단, `WavDecoder` 44.1kHz Fast Path 및 홀수 OGG 경계 수정, `PreciseBpmDetector` 1x/2x/4x 융합 DFT 및 biquad 언롤링, `ChartTimeline` 락프리 스냅샷, `NoteIconImage` 1MB 버퍼 제거, `SceneSwap` O(1) 키 할당·`_byUid` 갱신, `BmsParser` `#IF` 분기 보존·빈 슬롯 무할당, `BmsWriter` `0.9999995` 끝점 보호·분모 Fast Path, `KeyboardChartReader` 스타트레일 `Gate` 제거·`#WAVCMD` 차단, `MuseDashKeyResolver` 속도 1~3 인식, `DownmixEngine` O(1) 홀드 검사, `HoldRoleClassifier` `UNBEATABLE` 누락 `ParityBreak` 감지, `TimelineControlBase` 고BPM 무한 루프 종료, `NoteGridControl` `AffectsMeasure` 최적화, `WavPaletteWindow` 숨겨진 `WrapPanel` 컨테이너 0개화, `VideoPreviewControl` 3중 네비게이션·무비디오 JS 할당 제거, `ClearAudio()` 통일 및 다운믹스 `CurrentFilePath` 초기화, `tools/*.py` CLI화·패리티 수정, `build_*.ps1` 2회차 삭제 크래시 수정 및 `win-x64.pubxml` 정리 |
+| `v0.2.2` | — | 오가닉 다운믹스 마스터 파이프라인(`tools/downmix_variety_master.py`) 및 1:1 원형 커버 도구(`tools/convert_circle_cover.py`) 탑재 |
+| `v0.2.1` | — | 단일 템포 차트 `ChartTimeline` O(1) Fast Path, `BmsChart.BpmTable`/`WavTable` `OrdinalIgnoreCase` 통일, `PreciseBpmDetector` 회전자 정규화 0 나누기 방어 |
+| `v0.2.0` | — | `KeySoundPlayer.MixOneBuffer` gain 0/256 Fast Path, `GetSortedNotes` 정수 마디 우선 `Array.Sort`, `BulkObservableCollection` `EnsureCapacity` 적용 |
+| `v0.1.9` | — | `SafeFileWriter`/`AppSettings`/`AutoSaveStore` `ReadOnly` 해제 및 백신/동기화 잠금 3회 백오프 재시도, `ChartTimeline` 사전 정규화, `NoteGridControl` 정렬·카운트 보강, `#BMSEDITER_OFFSET` `double.IsFinite` 가드 |
 | `v0.1.8` | — | 전체 파일 감사 3차(업데이트·장애 내성): 잠깐 잠겨 있던(DAW 재내보내기·동기화·백신) 키음 WAV 의 디코딩 실패를 영구 캐시해 차트를 다시 열 때까지 안 들리던 것 → 2초 뒤 재시도, 새 버전이 적은 `settings.json` 칸을 옛 버전이 저장하며 지우던 것 → `[JsonExtensionData]` 로 보존·스키마 번호 유지, 저장 중 전원 차단으로 곡 폴더에 쌓이던 `<차트>.<32자리>.tmp`·`settings.json.*.tmp` 정리, `meta.json` 이 없거나 깨진 자동 저장을 복구 목록에서 빼 작업이 사라지던 것 → "제목 없음"으로 복구, 차트 없는 빈 자동 저장 폴더 정리 |
 | `v0.1.7` | — | 전체 파일 감사 2차: 업데이트로 exe 경로·이름이 바뀌어 끊긴 탐색기 연결을 시작 시 자동 복구(`FileAssociation.RepairIfStale`, 등록된 exe 가 사라졌을 때만) 및 등록·해제 후 탐색기 알림(`SHCNE_ASSOCCHANGED`), 되돌리기 기록을 칸 수(100)에 더해 노트 수 예산(60만, 최소 10칸)으로 묶어 큰 차트의 메모리 폭증 차단, 재생 중 UI 가 멈칫한 뒤 키음이 몰아 울리던 것(최근 0.25초만)·장치 위치 역행 시 중복 발음 방지, 저장 시 분할 수 최소공배수가 1920 을 넘으면 노트 위치를 반올림해 밀던 것을 같은 마디·채널 줄 나눠 쓰기로 정확 보존 |
 | `v0.1.6` | — | 전체 파일 감사 기반 업데이트 내성 강화·병목 해결: `ChartTimeline` NaN/Infinity/스레드 안전성, `AppSettings` 스키마 버전·범위 보정·손상 백업, `KeySoundPlayer` `waveOutWrite` 실패 복구·보이스 상한·이중 복사 제거, `OggAudioPlayer` 예외 시 핸들 누수 차단, `WavDecoder` 역순 청크/OOM 방어, `VideoPreviewControl` 지연 초기화·재부착 Bounds 복구·레이스 차단, 문서 열기/Undo 시 중복 재계산 제거, `NoteGridControl` 렌더 호이스팅 및 `PointerCaptureLost` 드래그 고착 방지, 다중 모니터 창 위치 복원 및 다중 파일 드래그 앤 드롭 지원 |
@@ -358,4 +363,4 @@
 |-----------|------|
 | `#PLAYER` 왕복이 한 칸씩 밀리지 않는가 (파일은 1/2/3, 콤보박스는 0부터) | **정상.** `PullHeaderFromChart` 의 `Player - 1` 과 `BmsWriter` 의 `player + 1` 이 짝을 이룹니다. 1→0→1, 2→1→2, 3→2→3 으로 세 값 모두 제자리로 돌아옵니다 |
 | 데이터 줄 길이가 청크 크기로 안 나누어떨어지면 뒤가 잘리는가 | **잘리는 것은 맞지만** 규격을 벗어난 입력에서만 나옵니다(예: 9자 데이터 → 4개만 읽고 마지막 1자 버림). 우선순위가 낮습니다 |
-| 빌드 경고 `MSB3277` (WindowsBase 4.0 vs 5.0) | **문제가 아닙니다.** WebView2가 끌고 오는 경고로 프로젝트당 1개씩 총 2개 납니다. `CoreWebView2` 만 쓰므로 동작에는 영향이 없습니다 |
+| 빌드 경고 `MSB3277` (WindowsBase 4.0 vs 5.0) | **해결됨.** `.csproj` 와 `.Tests.csproj` 의 `RemoveWebView2DesktopWrapperReferences` 타깃에서 미사용 `WebView2.Wpf`/`WinForms` 참조를 제거해 Release/Test 빌드 경고 **0개**로 정리했습니다 |

@@ -58,14 +58,17 @@ public sealed class BmsChart
         Notes.Clear();
         if (includeNotes)
         {
+            Notes.EnsureCapacity(source.Notes.Count);
             foreach (var note in source.Notes)
                 Notes.Add(note.Clone());
         }
 
         PreservedLines.Clear();
+        PreservedLines.EnsureCapacity(source.PreservedLines.Count);
         PreservedLines.AddRange(source.PreservedLines);
 
         BpmChanges.Clear();
+        BpmChanges.EnsureCapacity(source.BpmChanges.Count);
         BpmChanges.AddRange(source.BpmChanges);
 
         CopyInto(source.MeasureLengths, MeasureLengths);
@@ -81,6 +84,7 @@ public sealed class BmsChart
         where TKey : notnull
     {
         target.Clear();
+        target.EnsureCapacity(source.Count);
         foreach (var (key, value) in source)
             target[key] = value;
     }

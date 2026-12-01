@@ -72,7 +72,7 @@ foreach (var change in changesInThisMeasure)     // 마디 안의 BPM 변화를 
 return seconds + SpanSeconds(measure, position - cursor, bpm);
 ```
 
-BPM 변화도 마디 길이 변화도 없는 차트에서는 이 계산이 `tick × 240 / bpm` 과 **완전히 같은 값**을 냅니다(`ChartTimelineTests`).
+BPM 변화도 마디 길이 변화도 없는 차트에서는 v0.2.1부터 **O(1) Fast Path**(`!HasBpmChanges && !HasMeasureLengthChanges`)로 락 획득이나 배열 조회 없이 `tick × 240 / bpm` 을 즉시 반환합니다(`ChartTimelineTests`, `AuditV021Tests`). 변속이나 변박이 있는 차트는 불변 `MeasureCacheSnapshot` 을 락 없이 이진 탐색하고, 캐시 확장이 필요할 때만 `_gate` 를 잡아 갱신합니다(v0.2.3).
 반대 방향(`MeasurePositionAt`, 초 → 마디 위치)은 클릭한 자리를 마디로 옮길 때 씁니다.
 
 #### 예시 — 마디 2 한가운데에서 BPM 120 → 240
@@ -112,11 +112,11 @@ for (var index = 0; ; index++)
 노트도 격자와 **같은 함수**로 시각을 구합니다. 그래서 BPM 을 바꾸면 노트가 자기 격자선에 붙은 채 함께 움직입니다.
 
 ```csharp
-// NoteGridControl.ComputeNoteTPos
+// NoteGridControl.TimelineAxis.PositionOf (요약)
 if (DurationSeconds > 0 && Bpm > 0)
 {
-    var seconds = EffectiveTimeline.SecondsAt(note.Measure + note.Position);
-    return ToTimelinePosition(seconds / DurationSeconds, timelineLength);
+    var seconds = Timeline.SecondsAt(note.Measure + note.Position);
+    return ToTimelinePosition(seconds / DurationSeconds, Length, IsHorizontal);
 }
 ```
 

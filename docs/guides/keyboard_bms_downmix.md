@@ -5,8 +5,9 @@
 > * 상태: **코드 완료 · 실측 20곡 통과 · 실제 플레이 검증은 아직** (→ [§7](#7--아직-확인-안-된-것))
 > * 코드: [`Services/Downmix/`](../../muse%20dash%20bms%20editer/Services/Downmix) 5개 파일(읽기 `KeyboardChartReader` · 배분 `LanePlanner` · 접기 `DownmixEngine` · 키음 `MuseDashKeyResolver`) ·
 >   [`MainWindowViewModel.Downmix.cs`](../../muse%20dash%20bms%20editer/ViewModels/MainWindowViewModel.Downmix.cs) ·
->   테스트 [`DownmixTests.cs`](../../muse%20dash%20bms%20editer.Tests/DownmixTests.cs) 31개 ·
->   [`DownmixRealChartTests.cs`](../../muse%20dash%20bms%20editer.Tests/DownmixRealChartTests.cs)(실제 차트 하나를 격자·저장까지 통과시킴)
+>   테스트 [`DownmixTests.cs`](../../muse%20dash%20bms%20editer.Tests/DownmixTests.cs) 32개 ·
+>   [`DownmixRealChartTests.cs`](../../muse%20dash%20bms%20editer.Tests/DownmixRealChartTests.cs)(실제 차트 하나를 격자·저장까지 통과시킴) ·
+>   오가닉 CLI 보조 도구 [`tools/downmix_variety_master.py`](../../tools/downmix_variety_master.py) · [`tools/convert_circle_cover.py`](../../tools/convert_circle_cover.py)
 
 인터넷에 이미 수만 개씩 있는 **건반형 BMS(4K/5K/7K)** 를 열어 뮤즈 대시의 두 레인
 (**지상 `13` · 공중 `14`**)으로 접습니다. 리듬을 손으로 다시 찍지 않아도 됩니다.
@@ -47,8 +48,8 @@
 
 > [!CAUTION]
 > **가져오기는 덮어쓰기입니다.** 기존 노트 위에 얹지 않습니다.
-> 얹으면 어느 것이 변환 결과인지 알 수 없고, 같은 자리가 겹치면 저장할 때 한쪽이 조용히 사라집니다
-> (라이터 중복 노트 버그 → [muse_dash_specialization.md §2-2](../plans/muse_dash_specialization.md)).
+> 얹으면 어느 것이 변환 결과인지 알 수 없고, 가져온 뒤 `CurrentFilePath` 는 비워지므로 기존 차트를 실수로 덮어쓰지 않습니다.
+> (과거 0.1.3 이전 라이터 중복 노트 버그는 해결됨 → [muse_dash_specialization.md §2-2](../plans/muse_dash_specialization.md)).
 
 ### 거절하는 경우
 
@@ -217,7 +218,15 @@
 | 지상 홀드 시작 / 끝 | `010201` | `...\010201_홀드 지상 시작 노트_dt1.48.wav` · `...끝 노트...` |
 | 공중 홀드 시작 / 끝 | `010204` | `...\010204_홀드 공중 시작 노트_dt1.48.wav` · `...끝 노트...` |
 
-* **씬은 `01` 고정**이고, 속도는 파일(F) 메뉴의 **가져올 노트 속도**(1~3, 기본 1)를 따릅니다. 다른 씬이나 속도를 쓰려면 가져온 뒤 🧰 검색 창의 구간 씬 바꾸기·속도 바꾸기나 키음 팔레트에서 바꿉니다.
+* **씬은 `01` 고정**이고, 속도는 **편집(E)** 메뉴의 **가져올 노트 속도**(1~3, 기본 1)를 따릅니다. 다른 씬이나 속도를 쓰려면 가져온 뒤 🧰 검색 창의 구간 씬 바꾸기·속도 바꾸기나 키음 팔레트에서 바꿉니다.
+
+---
+
+### 5-1. 오가닉 연출 CLI 파이프라인 (`tools/`, v0.2.2+)
+
+에디터 내 기본 변환기는 순수 리듬 뼈대만 생성하지만, 실제 인게임 커스텀 차트 제작에 쓰는 독립 Python CLI 도 `tools/` 에 함께 들어 있습니다:
+* **[`tools/downmix_variety_master.py`](../../tools/downmix_variety_master.py)**: 기계적 1:1 지그재그를 억제한 2~3연타 프레이즈 클러스터링, 복선(톱니바퀴) 타격 배제, 마디별 모션 방향 일관성, 12~16마디 섹션 테마, 보스 연출 및 클라이맥스 씬 전환을 적용해 `hwa2.bms` 를 생성합니다 (`--input`, `--output`, `--template`, `--title`, `--bpm` 등 CLI 인자 지원).
+* **[`tools/convert_circle_cover.py`](../../tools/convert_circle_cover.py)**: 곡 폴더의 `cover.png` 를 `cover_orig.png` 로 백업한 뒤 중앙 1:1 정사각형 크롭 + 4배 슈퍼샘플링 원형 마스크를 적용해 인게임 디스크 UI 규격에 맞춥니다.
 * 파일명의 *시작*/*끝* 은 **짝을 정하지 않습니다.** 짝은 같은 채널에서 나온 순서가 정합니다
   (→ [muse_dash.md](muse_dash.md)). 이름은 사람이 읽으라고 붙은 것입니다.
 * 원본의 **건반 데이터 줄과 `#LNOBJ`/`#LNTYPE` 헤더는 보존줄에서 걷어냅니다.** 남겨 두면 저장할 때

@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.VisualTree;
@@ -204,28 +205,37 @@ public sealed class WindowSmokeTests : IDisposable
         // 1) 파형 클릭 (X = 100)
         vm.IsPlaying = true;
         window.MouseDown(new Avalonia.Point(100, 100), Avalonia.Input.MouseButton.Right);
+        window.MouseUp(new Avalonia.Point(100, 100), Avalonia.Input.MouseButton.Right);
         Assert.False(vm.IsPlaying);
 
         // 2) 일반 모드에서 격자 클릭 (IsEditMode = false)
         vm.IsPlaying = true;
         window.MouseDown(new Avalonia.Point(300, 100), Avalonia.Input.MouseButton.Right);
+        window.MouseUp(new Avalonia.Point(300, 100), Avalonia.Input.MouseButton.Right);
         Assert.False(vm.IsPlaying);
 
         // 3) 편집 모드(IsEditMode = true)에서 노트 영역 우클릭
         vm.IsPlaying = true;
         vm.IsEditMode = true;
         window.MouseDown(new Avalonia.Point(260, 120), Avalonia.Input.MouseButton.Right);
+        window.MouseUp(new Avalonia.Point(260, 120), Avalonia.Input.MouseButton.Right);
         Assert.False(vm.IsPlaying);
 
         // 4) 스크롤뷰어 빈 공간(레인 오른쪽 X = 800) 우클릭
         vm.IsPlaying = true;
         window.MouseDown(new Avalonia.Point(800, 300), Avalonia.Input.MouseButton.Right);
+        window.MouseUp(new Avalonia.Point(800, 300), Avalonia.Input.MouseButton.Right);
         Assert.False(vm.IsPlaying);
 
-        // 5) 윈도우 상단 툴바 영역 우클릭
+        // 5) 툴바 영역 클릭은 재생을 멈추지 않는다 (U-4: 에디터 영역 안만 정지)
         vm.IsPlaying = true;
-        window.MouseDown(new Avalonia.Point(50, 40), Avalonia.Input.MouseButton.Right);
-        Assert.False(vm.IsPlaying);
+        var newButton = window.GetVisualDescendants().OfType<Button>()
+            .First(b => b.Content as string == "새로");
+        var toolbarPoint = newButton.TranslatePoint(new Avalonia.Point(4, 4), window)!.Value;
+        window.MouseMove(toolbarPoint);
+        window.MouseDown(toolbarPoint, Avalonia.Input.MouseButton.Right);
+        window.MouseUp(toolbarPoint, Avalonia.Input.MouseButton.Right);
+        Assert.True(vm.IsPlaying);
         window.Close();
     });
 

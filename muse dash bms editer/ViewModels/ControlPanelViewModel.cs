@@ -96,10 +96,10 @@ public sealed partial class ControlPanelViewModel : NoteStatsViewModel
         var wasRefreshing = _isRefreshing;
         _isRefreshing = true;
 
-        var query = WavFilter.Trim();
+        var tokens = WavSearch.SplitTokens(WavFilter);
         VisibleWavStats = WavStats
             .Where(stat => (Filters?.Passes(stat.Traits) ?? true) &&
-                           (query.Length == 0 || WavSearch.Matches(stat.Key, stat.FileName, stat.ShortName, query)))
+                           (tokens.Length == 0 || WavSearch.Matches(stat.Key, stat.FileName, stat.ShortName, tokens)))
             .ToList();
 
         SelectedWavStat = keepKey is null

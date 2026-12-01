@@ -38,17 +38,21 @@
 muse dash bms editer/
 ├── Assets/                     # 앱 아이콘 (icon_personal.ico, icon_release.ico 등)
 ├── Models/                     # BMS 차트 데이터 모델 (BmsChart, BmsNote, BmsHeader, HoldModels 등)
+├── Profiles/                   # 게임별 홀드 짝/다운믹스 규칙 JSON (EmbeddedResource)
 ├── Services/                   # 핵심 도메인 로직
 │   ├── BmsParser.cs / BmsWriter.cs  # 원본 보존형 BMS 파서/라이터 (인코딩 자동 보존)
 │   ├── ChartTimeline.cs        # 타임라인 계산 (time = tick * 240 / bpm)
-│   ├── NoteIcons.cs            # UID(6자리) 기반 스프라이트 렌더링 및 스마트 폴더 탐색
+│   ├── NoteIcons.cs / NoteIconImage.cs  # UID(6자리) 기반 스프라이트 다듬기·탐색
 │   ├── NoteIconImporter.cs     # Spine Support Tool 렌더링 에셋 가져오기
 │   ├── Downmix/                # 건반 BMS -> 뮤즈 대시 2레인 자동 변환 엔진
 │   └── Holds/                  # 홀드/샌드백 짝 검사 및 자동 연결
 ├── ViewModels/                 # MVVM ViewModel 계층 (CommunityToolkit.Mvvm)
 ├── Views/                      # Avalonia 뷰 및 커스텀 렌더 컨트롤 (NoteGridControl 등)
 ├── note_icons/                 # (로컬 전용) 게임 추출 스프라이트 에셋 (Git 제외)
-└── Properties/PublishProfiles/ # 배포 프로필 (release.pubxml, personal.pubxml)
+└── Properties/PublishProfiles/ # 배포 프로필 (personal.pubxml, release.pubxml)
+muse dash bms editer.Tests/     # xUnit + Avalonia Headless 테스트 (537개)
+tools/                          # Python 오가닉 다운믹스·1:1 원형 커버 CLI 유틸리티
+docs/                           # 설계 원리, 게임별 가이드, 사양, 계획서, 이슈 기록
 ```
 
 ---
@@ -61,7 +65,7 @@ muse dash bms editer/
    - Shift_JIS(CP932), CP949, UTF-8(BOM 유무)를 감지하여 원본 인코딩 그대로 저장합니다.
    - 임시 파일(`.tmp`)에 완전히 작성한 후 교체하는 원자적 교체 및 `.bak` 백업 방식을 적용하여 크래시 발생 시 차트 파일 유실을 방지합니다.
 3. **타임라인 수식 표준**:
-   - 틱(tick) 기반 시간 변환 공식 `time = tick * 240 / bpm`을 [`ChartTimeline.cs`](file:///h:/source/repos/muse%20dash%20bms%20editer/muse%20dash%20bms%20editer/Services/ChartTimeline.cs) 한곳에서 통합 관리하여 변속 구간 및 변박 마디에서도 격자와 재생 위치가 1ms 단위로 일치합니다.
+   - 틱(tick) 기반 시간 변환 공식 `time = tick * 240 / bpm`을 [`ChartTimeline.cs`](muse%20dash%20bms%20editer/Services/ChartTimeline.cs) 한곳에서 통합 관리하여 변속 구간 및 변박 마디에서도 격자와 재생 위치가 1ms 단위로 일치합니다.
 
 4. **타임라인 렌더링 (재생 중 프레임 유지의 핵심)**:
    - 커서·격자 맞춤 번쩍임·드래그 사각형은 [`TimelineControlBase`](muse%20dash%20bms%20editer/Views/Controls/TimelineControlBase.cs) 의 **겹 컨트롤(`OverlayLayer`)** 이 따로 그립니다. 재생 중에 격자·파형을 다시 기록하지 않기 위해서입니다 (`RenderOverlay` 를 재정의).
@@ -124,15 +128,21 @@ muse dash bms editer/
    - **클라이맥스/아웃트로 씬 노트 전환 연출**: 후반부 분위기가 급변하는 마디(예: #115)에서 다른 씬(예: 2번 씬) 몬스터로 전환하여 극적인 시각적 쾌감을 부여합니다.
    - **1:1 원형 커버 규격**: 인게임 디스크 LP UI에 맞춰 `tools/convert_circle_cover.py`를 통해 중앙 크롭 및 안티앨리어싱 원형 마스크(투명 RGBA)를 표준 적용합니다.
 
+18. **전수 감사·병목 해결·안정성/도구/빌드 스크립트 개선 (v0.2.3)**:
+   - **Models/Services 연산·오디오 병목 해결**: `KeySoundPlayer` 재사용 `int[]` 믹스 버퍼 + 락 밖 gain/클램핑(다성 클리핑 왜곡 제거) 및 0샘플 무음 WAV 폴백 스팸 차단, `WavDecoder` 44.1kHz PCM16/OGG Fast Path·홀수 샘플 OGG 경계 수정·`FrameCount` 수정, `PreciseBpmDetector` 1x/2x/4x 배각 융합 단일 패스 DFT 및 스칼라 biquad 언롤링, `ChartTimeline` 변속 차트 락프리 `MeasureCacheSnapshot` 조회, `NoteIconImage` 1MB 임시 `colors` 배열 제거 및 핀 고정 `CopyPixels`, `SceneSwap` 커서 기반 O(1) 키 할당 및 `_byUid` 등록 누락 수정, `BmsParser` `#WAV` 최우선 판별·`#IF` 분기 보존·빈 슬롯 무할당, `BmsWriter` 끝점(`0.9999995`) 슬롯 0 텔레포트 방지 및 음악 분모 Fast Path, `WavSearch` 전각 숫자 안전성 + `SplitTokens`.
+   - **다운믹스/홀드/도구/빌드 정비**: `KeyboardChartReader` 스타트레일 `Gate` 무대장치 제거·`#WAVCMD` 오탐 차단, `MuseDashKeyResolver` 속도 1~3 인식·단일 정렬, `DownmixEngine` O(1) 홀드 겹침 검사, `HoldPairingEngine`/`HoldRoleClassifier` 대소문자 통일·`UNBEATABLE` 끝 누락 `ParityBreak` 감지·`unbeatable`/`deflate` `downmix` 배치 추가, `tools/*.py` 하드코딩 `H:\` 경로 제거 및 `argparse` CLI 전환·홀드 패리티 덮어쓰기/오프바이원 수정, `build_personal.ps1`/`build_release.ps1` 2회차 삭제 크래시(`-Recurse` 제거) 및 `dotnet clean -c Release` 적용(`--no-incremental` 오류 해소), `win-x64.pubxml` 제거.
+   - **ViewModels/Views 렌더/수명주기 안정화**: `TimelineControlBase.EnumerateGridLines` 고BPM 무한 루프 종료 가드, `NoteGridControl` `AffectsMeasure`에서 `NotesProperty` 분리, `WavPaletteWindow` 숨겨진 `WrapPanel` 컨테이너 0개화(`IconItems`/`ListItems`), `VideoPreviewControl` 3중 네비게이션 및 무비디오 JS 할당 제거, `ClearAudio()` 호출 통일 및 다운믹스 시 `CurrentFilePath` 초기화, `OffsetInTime` 0마디 0위치 도달 허용, 키보드/포인터/모달 재진입·`App.EmergencySave` 해제 정리.
+
 ---
 
 ## 4. 커스텀 에셋 주입 파이프라인 & UID 규칙
 
 * **UID 규칙**: 파일명 앞 6자리 `zzxxyy`
-  - `zz`: 씬 번호 (01~12, 00=공통/오브젝트)
-  - `xx`: 노트 종류 (01=보스, 02=하트, 03=음표, 04=씬전환, 05=복선, 15=해머 등)
-  - `yy`: 모션 및 방향/속도
-* **탐색 우선순위 ([`NoteIcons.cs`](file:///h:/source/repos/muse%20dash%20bms%20editer/muse%20dash%20bms%20editer/Services/NoteIcons.cs))**:
+  - **앞 4자리(`zzxx`) 공통 특수 접두사 우선**: `0002`=하트, `0003`=음표, `0004`=씬전환(`yy`가 목표 씬 번호)
+  - **`zz` (일반 씬)**: 씬 번호 (`01`~`12`)
+  - **`xx` (일반 씬 노트 종류)**: `01`=보스 연출, `02`=홀드(롱노트), `03`/`09`=장애물(톱니), `04`=샌드백, `05`=복선/톱니, `10`=일반 노트, `15`=해머, `17`=고스트(유령) 등
+  - **`yy`**: 모션 및 방향/속도 (`01`~`03` 지상 속도 1~3, `04`~`06` 공중 속도 1~3)
+* **탐색 우선순위 ([`NoteIcons.cs`](muse%20dash%20bms%20editer/Services/NoteIcons.cs))**:
   1. 사용자 폴더 (`%LOCALAPPDATA%\muse dash bms editer\note_icons`)
   2. exe 인접 `note_icons/` 폴더 (`AppContext.BaseDirectory/note_icons`)
   3. 현재 작업 디렉터리 (`Directory.GetCurrentDirectory()/note_icons`)
@@ -190,16 +200,16 @@ muse dash bms editer/
 
 | 스크립트 | 대상 파일 | 설명 |
 | :--- | :--- | :--- |
-| **[`build_personal.bat`](file:///h:/source/repos/muse%20dash%20bms%20editer/build_personal.bat)** | [`publish/personal/muse dash 1 bms editer 1.exe`](file:///h:/source/repos/muse%20dash%20bms%20editer/publish/personal/muse%20dash%201%20bms%20editer%201.exe) | **[1번: 개인용]** 골드 아이콘 + 에셋 100% 내장 단일 exe 패키징 |
-| **[`build_release.bat`](file:///h:/source/repos/muse%20dash%20bms%20editer/build_release.bat)** | [`publish/release/muse dash 1 bms editer 2.exe`](file:///h:/source/repos/muse%20dash%20bms%20editer/publish/release/muse%20dash%201%20bms%20editer%202.exe) | **[2번: 릴리즈용]** 블루 아이콘 + 외부 `note_icons` 폴더 세트 패키징 |
-| **[`build_publish.bat`](file:///h:/source/repos/muse%20dash%20bms%20editer/build_publish.bat)** | 둘 다 | 기존 산출물 삭제 후 1번과 2번을 순차적으로 클린 패키징 |
-| **[`run_personal.bat`](file:///h:/source/repos/muse%20dash%20bms%20editer/run_personal.bat)** | 실행 | 1번 개인용 exe를 바로 실행 (없으면 자동 빌드 후 실행) |
+| **[`build_personal.bat`](build_personal.bat)** | `publish/personal/muse dash 1 bms editer 1.exe` | **[1번: 개인용]** 골드 아이콘 + 에셋 100% 내장 단일 exe 패키징 |
+| **[`build_release.bat`](build_release.bat)** | `publish/release/muse dash 1 bms editer 2.exe` | **[2번: 릴리즈용]** 블루 아이콘 + 외부 `note_icons` 폴더 세트 패키징 |
+| **[`build_publish.bat`](build_publish.bat)** | 둘 다 | 기존 산출물 삭제 후 1번과 2번을 순차적으로 클린 패키징 |
+| **[`run_personal.bat`](run_personal.bat)** | 실행 | 1번 개인용 exe를 바로 실행 (없으면 자동 빌드 후 실행) |
 
 ---
 
 ## 7. 검증 현황 & 문서 점검 체크리스트
 
-* **현재 버전**: v0.2.1 (`.csproj` 의 `Version`). **테스트 518개 전부 통과** (2026-11-27, `dotnet test "muse dash bms editer.slnx"`). Release 빌드 경고 0개.
+* **현재 버전**: v0.2.3 (`.csproj` 의 `Version`). **테스트 537개 전부 통과** (2026-12-01, `dotnet test "muse dash bms editer.slnx" --configuration Release`). Release 빌드 경고 0개.
   일부 "실제 차트" 테스트는 개발 PC 의 게임 폴더를 읽고, 없으면 통과로 끝납니다.
 * **문서를 고칠 때 같이 볼 곳**: 새 서비스/뷰모델을 추가하면 [`docs/architecture/code_explanation.md`](docs/architecture/code_explanation.md) 의 표와 테스트 묶음 표,
   버전·테스트 수가 바뀌면 `docs/issues/known_issues.md` 머리말과 이 절을 함께 갱신하십시오 (이전에 224개로 굳어 있던 적이 있습니다).

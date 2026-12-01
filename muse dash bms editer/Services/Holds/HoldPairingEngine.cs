@@ -31,9 +31,12 @@ public static class HoldPairingEngine
                 : null;
 
             // 역할은 키음 번호만으로 정해진다. 노트마다 정규식을 돌리면 편집 한 번에 수천 번을 돈다.
-            var roleOfKey = new Dictionary<string, (HoldRole Role, HoldRole Label)>(StringComparer.Ordinal);
+            var roleOfKey = new Dictionary<string, (HoldRole Role, HoldRole Label)>(StringComparer.OrdinalIgnoreCase);
 
-            var members = new List<HoldMember>();
+            // 조건 블록(#RANDOM)의 갈래끼리는 절대 섞지 않는다. 한 번에 한 갈래만 연주되기 때문이다.
+            var groups = new Dictionary<(int BranchId, string Lane), List<HoldMember>>();
+            var isChannelScope = rule.Scope == HoldScope.Channel;
+
             for (var index = 0; index < notes.Count; index++)
             {
                 var note = notes[index];
@@ -50,21 +53,30 @@ public static class HoldPairingEngine
                 if (role == HoldRole.None)
                     continue;
 
-                members.Add(new HoldMember(note, role, label, index));
+                var groupKey = (note.BranchId, isChannelScope ? note.LaneId.ToUpperInvariant() : "");
+                if (!groups.TryGetValue(groupKey, out var list))
+                {
+                    list = new List<HoldMember>();
+                    groups[groupKey] = list;
+                }
+                list.Add(new HoldMember(note, role, label, index));
             }
 
-            // 조건 블록(#RANDOM)의 갈래끼리는 절대 섞지 않는다. 한 번에 한 갈래만 연주되기 때문이다.
-            var groups = members.GroupBy(m => (
-                m.Note.BranchId,
-                Lane: rule.Scope == HoldScope.Channel ? m.Note.LaneId.ToUpperInvariant() : ""));
-
-            foreach (var group in groups)
+            foreach (var ordered in groups.Values)
             {
-                var ordered = group
-                    .OrderBy(m => m.Time)
-                    .ThenBy(m => TieRank(rule, m))
-                    .ThenBy(m => m.Index)
-                    .ToList();
+                ordered.Sort((a, b) =>
+                {
+                    var cmp = a.Note.Measure.CompareTo(b.Note.Measure);
+                    if (cmp != 0)
+                        return cmp;
+
+                    cmp = a.Note.Position.CompareTo(b.Note.Position);
+                    if (cmp != 0)
+                        return cmp;
+
+                    cmp = TieRank(rule, a).CompareTo(TieRank(rule, b));
+                    return cmp != 0 ? cmp : a.Index.CompareTo(b.Index);
+                });
 
                 HoldPolicies.Apply(rule, ordered, links, diagnostics);
             }

@@ -95,14 +95,13 @@ public static class IbmscBpmDetector
     // 원본 a(float[], float, int): 어택 곡선과 cos 의 내적이 가장 큰 BPM(여기서는 0.01 간격).
     private static double PickBpm(float[] envelope, float sampleRate, int window)
     {
-        var flux = new List<float>(Math.Max(0, envelope.Length - 1));
-        for (var i = 1; i < envelope.Length; i++)
-            flux.Add(Math.Max(envelope[i] - envelope[i - 1], 0f));
-
-        if (flux.Count == 0)
+        if (envelope.Length <= 1)
             return 0.0;
 
-        var values = flux.ToArray();
+        var values = new float[envelope.Length - 1];
+        for (var i = 1; i < envelope.Length; i++)
+            values[i - 1] = Math.Max(envelope[i] - envelope[i - 1], 0f);
+
         var scale = 1.0 / values.Length;
         var framesPerSecond = sampleRate / window;
         var count = (int)Math.Round((MaxBpm - MinBpm) / Step) + 1;
@@ -126,8 +125,11 @@ public static class IbmscBpmDetector
                 if ((n & 4095) == 4095)
                 {
                     var len = Math.Sqrt((rotCos * rotCos) + (rotSin * rotSin));
-                    rotCos /= len;
-                    rotSin /= len;
+                    if (len > 0)
+                    {
+                        rotCos /= len;
+                        rotSin /= len;
+                    }
                 }
             }
 

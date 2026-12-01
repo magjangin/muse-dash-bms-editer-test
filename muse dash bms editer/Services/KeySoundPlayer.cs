@@ -71,7 +71,7 @@ public sealed unsafe partial class KeySoundPlayer : IDisposable
     public double Volume
     {
         get => _gain / 256.0;
-        set => _gain = (int)Math.Round(Math.Clamp(value, 0.0, 1.0) * 256);
+        set => _gain = (int)Math.Round((double.IsFinite(value) ? Math.Clamp(value, 0.0, 1.0) : 1.0) * 256);
     }
 
     public KeySoundPlayer()
@@ -109,8 +109,14 @@ public sealed unsafe partial class KeySoundPlayer : IDisposable
     // "다른 프로그램이 쥐고 있음"(DAW 가 다시 내보내는 중, OneDrive·백신이 잠깐 잠금)이라,
     // 예전에는 그 순간 한 번 실패하면 차트를 다시 열 때까지 그 키음이 안 들렸다.
     // 대신 없는 파일과 같이 잠깐(MissingRetryMilliseconds) 쉬었다가 다시 읽는다.
-    public PcmAudioData? GetOrLoad(string filePath)
+    public PcmAudioData? GetOrLoad(string filePath) =>
+        GetOrLoad(filePath, Volatile.Read(ref _cacheGeneration));
+
+    private PcmAudioData? GetOrLoad(string filePath, int expectedGeneration)
     {
+        if (IsDisposed || Volatile.Read(ref _cacheGeneration) != expectedGeneration)
+            return null;
+
         if (_cache.TryGetValue(filePath, out var cached))
             return cached.Value;
 
@@ -118,7 +124,19 @@ public sealed unsafe partial class KeySoundPlayer : IDisposable
             return null;
 
         var lazy = _cache.GetOrAdd(filePath, static path => new Lazy<PcmAudioData?>(() => WavDecoder.Decode(path)));
+        if (IsDisposed || Volatile.Read(ref _cacheGeneration) != expectedGeneration)
+        {
+            _cache.TryRemove(KeyValuePair.Create(filePath, lazy));
+            return null;
+        }
+
         var value = lazy.Value;
+        if (IsDisposed || Volatile.Read(ref _cacheGeneration) != expectedGeneration)
+        {
+            _cache.TryRemove(KeyValuePair.Create(filePath, lazy));
+            return null;
+        }
+
         if (value is null)
         {
             // 같은 Lazy 일 때만 뺀다. 그사이 ClearCache 뒤 새로 들어온 항목을 지우면 안 된다.
@@ -155,7 +173,8 @@ public sealed unsafe partial class KeySoundPlayer : IDisposable
                     return;
                 }
 
-                Preload(path);
+                if (!string.IsNullOrWhiteSpace(path))
+                    GetOrLoad(path, generation);
             });
         });
     }
@@ -190,7 +209,7 @@ public sealed unsafe partial class KeySoundPlayer : IDisposable
             if (IsDisposed || Volatile.Read(ref _cacheGeneration) != generation)
                 return;
 
-            var pcm = GetOrLoad(filePath);
+            var pcm = GetOrLoad(filePath, generation);
             if (IsDisposed || Volatile.Read(ref _cacheGeneration) != generation)
                 return;
 
@@ -210,12 +229,16 @@ public sealed unsafe partial class KeySoundPlayer : IDisposable
 
     private void PlayDecoded(string filePath, PcmAudioData? pcm)
     {
-        if (pcm is null || pcm.Samples.Length == 0)
+        if (pcm is null)
         {
             // 디코딩 실패 시 OS 기본 PlaySound 로 시도. 드문 경우지만 파일을 건드리므로 UI 스레드 밖에서.
             Task.Run(() => PlaySoundFallback(filePath));
             return;
         }
+
+        // 정상적인 0샘플 더미 무음 WAV 는 폴백을 부르지 않고 조용히 끝낸다.
+        if (pcm.Samples.Length == 0)
+            return;
 
         if (IsDisposed)
             return;
@@ -272,6 +295,7 @@ public sealed unsafe partial class KeySoundPlayer : IDisposable
 
     private void AudioLoop()
     {
+        var mixBuffer = new int[BufferFrames * Channels];
         var shortBuffer = new short[BufferFrames * Channels];
         var currentBufferIndex = 0;
         var silentBuffersCount = 0;
@@ -281,7 +305,7 @@ public sealed unsafe partial class KeySoundPlayer : IDisposable
             // 백그라운드 스레드의 예외는 프로세스를 그대로 끝낸다. 소리만 포기하고 앱은 살린다.
             try
             {
-                MixOneBuffer(shortBuffer, ref currentBufferIndex, ref silentBuffersCount);
+                MixOneBuffer(mixBuffer, shortBuffer, ref currentBufferIndex, ref silentBuffersCount);
             }
             catch (Exception ex)
             {
@@ -295,7 +319,7 @@ public sealed unsafe partial class KeySoundPlayer : IDisposable
         CloseWaveOut();
     }
 
-    private void MixOneBuffer(short[] shortBuffer, ref int currentBufferIndex, ref int silentBuffersCount)
+    private void MixOneBuffer(int[] mixBuffer, short[] shortBuffer, ref int currentBufferIndex, ref int silentBuffersCount)
     {
         bool hasVoices;
         lock (_lock)
@@ -329,51 +353,65 @@ public sealed unsafe partial class KeySoundPlayer : IDisposable
             return;
         }
 
-        // 믹싱 버퍼 초기화
-        Array.Clear(shortBuffer, 0, shortBuffer.Length);
-
         var gain = _gain;
-
         bool mixedAnyVoice;
-        lock (_lock)
+
+        // 락 안에서는 int 누적만 수행해 보이스별 중간 클램핑 왜곡과 락 점유 시간을 없앤다.
+        if (gain == 0)
         {
-            mixedAnyVoice = _activeVoices.Count > 0;
-            for (var v = _activeVoices.Count - 1; v >= 0; v--)
+            lock (_lock)
             {
-                var voice = _activeVoices[v];
-                var remainingSamples = voice.Samples.Length - voice.Position;
-                var samplesToCopy = Math.Min(remainingSamples, shortBuffer.Length);
+                mixedAnyVoice = _activeVoices.Count > 0;
+                for (var v = _activeVoices.Count - 1; v >= 0; v--)
+                {
+                    var voice = _activeVoices[v];
+                    var samplesToCopy = Math.Min(voice.Samples.Length - voice.Position, shortBuffer.Length);
+                    voice.Position += samplesToCopy;
+                    if (voice.Position >= voice.Samples.Length)
+                        _activeVoices.RemoveAt(v);
+                }
+            }
 
-                if (gain == 0)
-                {
-                    // 음소거 상태: 샘플 연산 건너뛰고 위치만 전진
-                    voice.Position += samplesToCopy;
-                }
-                else if (gain == 256)
-                {
-                    // 기본 볼륨(100%): 곱셈 및 비트 쉬프트 생략 Fast Path
-                    for (var i = 0; i < samplesToCopy; i++)
-                    {
-                        var mixed = shortBuffer[i] + voice.Samples[voice.Position + i];
-                        shortBuffer[i] = (short)Math.Clamp(mixed, short.MinValue, short.MaxValue);
-                    }
-                    voice.Position += samplesToCopy;
-                }
-                else
-                {
-                    // 볼륨 스케일링
-                    for (var i = 0; i < samplesToCopy; i++)
-                    {
-                        var mixed = shortBuffer[i] + ((voice.Samples[voice.Position + i] * gain) >> 8);
-                        shortBuffer[i] = (short)Math.Clamp(mixed, short.MinValue, short.MaxValue);
-                    }
-                    voice.Position += samplesToCopy;
-                }
+            Array.Clear(shortBuffer, 0, shortBuffer.Length);
+        }
+        else
+        {
+            Array.Clear(mixBuffer, 0, mixBuffer.Length);
 
-                if (voice.Position >= voice.Samples.Length)
+            lock (_lock)
+            {
+                mixedAnyVoice = _activeVoices.Count > 0;
+                for (var v = _activeVoices.Count - 1; v >= 0; v--)
                 {
-                    _activeVoices.RemoveAt(v);
+                    var voice = _activeVoices[v];
+                    var remainingSamples = voice.Samples.Length - voice.Position;
+                    var samplesToCopy = Math.Min(remainingSamples, mixBuffer.Length);
+                    var src = voice.Samples.AsSpan(voice.Position, samplesToCopy);
+
+                    for (var i = 0; i < src.Length; i++)
+                        mixBuffer[i] += src[i];
+
+                    voice.Position += samplesToCopy;
+                    if (voice.Position >= voice.Samples.Length)
+                        _activeVoices.RemoveAt(v);
                 }
+            }
+
+            if (!mixedAnyVoice)
+            {
+                Array.Clear(shortBuffer, 0, shortBuffer.Length);
+            }
+            else if (gain == 256)
+            {
+                // 기본 볼륨(100%): 곱셈·비트 쉬프트 생략 Fast Path + 최종 1회 클램핑
+                for (var i = 0; i < shortBuffer.Length; i++)
+                    shortBuffer[i] = (short)Math.Clamp(mixBuffer[i], short.MinValue, short.MaxValue);
+            }
+            else
+            {
+                // 볼륨 스케일링 + 최종 1회 클램핑
+                for (var i = 0; i < shortBuffer.Length; i++)
+                    shortBuffer[i] = (short)Math.Clamp((mixBuffer[i] * gain) >> 8, short.MinValue, short.MaxValue);
             }
         }
 
@@ -382,21 +420,24 @@ public sealed unsafe partial class KeySoundPlayer : IDisposable
         // short[] 를 중간 byte[] 없이 네이티브 버퍼에 바로 복사
         Marshal.Copy(shortBuffer, 0, _buffers[currentBufferIndex], shortBuffer.Length);
 
-        // waveOutWrite
-        if ((Volatile.Read(ref hdr->Flags) & WHDR_PREPARED) != 0)
-        {
-            WaveOutUnprepareHeader(_waveOut, _headerPtrs[currentBufferIndex], sizeof(WaveHeader));
-        }
-
+        // 헤더가 이미 준비되어 있으면 Unprepare/Prepare 커널 호출 없이 재사용한다.
         hdr->Data = _buffers[currentBufferIndex];
         hdr->BufferLength = BufferFrames * BlockAlign;
         hdr->BytesRecorded = 0;
-        hdr->Flags = 0;
 
-        var prepareRes = WaveOutPrepareHeader(_waveOut, _headerPtrs[currentBufferIndex], sizeof(WaveHeader));
-        var writeRes = prepareRes == 0
-            ? WaveOutWrite(_waveOut, _headerPtrs[currentBufferIndex], sizeof(WaveHeader))
-            : prepareRes;
+        var writeRes = 0;
+        if ((Volatile.Read(ref hdr->Flags) & WHDR_PREPARED) == 0)
+        {
+            hdr->Flags = 0;
+            writeRes = WaveOutPrepareHeader(_waveOut, _headerPtrs[currentBufferIndex], sizeof(WaveHeader));
+        }
+        else
+        {
+            hdr->Flags &= ~WHDR_DONE;
+        }
+
+        if (writeRes == 0)
+            writeRes = WaveOutWrite(_waveOut, _headerPtrs[currentBufferIndex], sizeof(WaveHeader));
 
         if (writeRes != 0)
         {
@@ -435,7 +476,14 @@ public sealed unsafe partial class KeySoundPlayer : IDisposable
             for (var i = 0; i < BufferCount; i++)
             {
                 var hdr = (WaveHeader*)_headerPtrs[i];
-                hdr->Flags = WHDR_DONE;
+                hdr->Data = _buffers[i];
+                hdr->BufferLength = BufferFrames * BlockAlign;
+                hdr->BytesRecorded = 0;
+                hdr->Flags = 0;
+                if (WaveOutPrepareHeader(_waveOut, _headerPtrs[i], sizeof(WaveHeader)) == 0)
+                    hdr->Flags |= WHDR_DONE;
+                else
+                    hdr->Flags = WHDR_DONE;
             }
 
             return true;

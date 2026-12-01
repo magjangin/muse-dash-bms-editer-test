@@ -1,11 +1,12 @@
 using System;
 using System.IO;
+using System.Runtime.InteropServices;
 
 namespace bms_editer.Services;
 
 public sealed record PcmAudioData(short[] Samples, int SampleRate, int Channels)
 {
-    public int FrameCount => Samples.Length / 2;
+    public int FrameCount => Channels > 0 ? Samples.Length / Channels : 0;
 }
 
 public static class WavDecoder
@@ -127,6 +128,15 @@ public static class WavDecoder
             if (audioFormat != 1 && audioFormat != 3)
                 return null;
 
+            // 가장 흔한 44.1kHz 16-bit PCM(모노/스테레오)은 float 변환·리샘플링 없이 바로 short[] 로 옮긴다.
+            if (audioFormat == 1 && bitsPerSample == 16 && sampleRate == TargetSampleRate && (channels == 1 || channels == 2))
+            {
+                var fastShorts = ExtractPcm16Stereo44100(dataBytes, channels);
+                return fastShorts is null || fastShorts.Length == 0
+                    ? null
+                    : new PcmAudioData(fastShorts, TargetSampleRate, TargetChannels);
+            }
+
             var sourceFrames = ExtractFrames(dataBytes, audioFormat, channels, bitsPerSample);
             if (sourceFrames is null || sourceFrames.Length == 0)
                 return null;
@@ -140,24 +150,61 @@ public static class WavDecoder
         }
     }
 
+    private static short[]? ExtractPcm16Stereo44100(byte[] data, int channels)
+    {
+        var totalSamples = data.Length / sizeof(short);
+        var frames = totalSamples / channels;
+        if (frames <= 0 || frames > MaxResampledFrames)
+            return null;
+
+        var src = MemoryMarshal.Cast<byte, short>(data.AsSpan(0, frames * channels * sizeof(short)));
+        if (channels == 2)
+            return src.ToArray();
+
+        var output = new short[frames * TargetChannels];
+        for (var i = 0; i < frames; i++)
+        {
+            var s = src[i];
+            output[i * 2] = s;
+            output[i * 2 + 1] = s;
+        }
+        return output;
+    }
+
     private static PcmAudioData? DecodeOgg(string filePath)
     {
         try
         {
             var data = OggDecoder.Decode(filePath);
-            if (data.Pcm16.Length == 0 || data.SampleRate <= 0 || data.Channels <= 0)
+            if (data.Pcm16.Length == 0 || data.SampleRate < MinSupportedSampleRate || data.Channels <= 0)
                 return null;
 
-            var sampleCount = data.Pcm16.Length / sizeof(short);
-            var shorts = new short[sampleCount];
-            Buffer.BlockCopy(data.Pcm16, 0, shorts, 0, data.Pcm16.Length);
+            var totalShorts = data.Pcm16.Length / sizeof(short);
+            var frameCount = totalShorts / data.Channels;
+            if (frameCount == 0 || frameCount > MaxResampledFrames)
+                return null;
 
-            var frameCount = sampleCount / data.Channels;
-            var sourceFrames = new float[frameCount * data.Channels];
-            for (var i = 0; i < sampleCount; i++)
+            var usableSamples = frameCount * data.Channels;
+            var shorts = MemoryMarshal.Cast<byte, short>(data.Pcm16.AsSpan(0, usableSamples * sizeof(short)));
+
+            if (data.SampleRate == TargetSampleRate && (data.Channels == 1 || data.Channels == 2))
             {
-                sourceFrames[i] = shorts[i] / 32768f;
+                if (data.Channels == 2)
+                    return new PcmAudioData(shorts.ToArray(), TargetSampleRate, TargetChannels);
+
+                var stereo = new short[frameCount * TargetChannels];
+                for (var i = 0; i < frameCount; i++)
+                {
+                    var s = shorts[i];
+                    stereo[i * 2] = s;
+                    stereo[i * 2 + 1] = s;
+                }
+                return new PcmAudioData(stereo, TargetSampleRate, TargetChannels);
             }
+
+            var sourceFrames = new float[usableSamples];
+            for (var i = 0; i < usableSamples; i++)
+                sourceFrames[i] = shorts[i] / 32768f;
 
             var resampled = ResampleToStereo44100(sourceFrames, data.Channels, data.SampleRate);
             return new PcmAudioData(resampled, TargetSampleRate, TargetChannels);
@@ -309,8 +356,10 @@ public static class WavDecoder
                 }
             }
 
-            output[i * 2] = (short)(Math.Clamp(l, -1f, 1f) * short.MaxValue);
-            output[i * 2 + 1] = (short)(Math.Clamp(r, -1f, 1f) * short.MaxValue);
+            var safeL = float.IsFinite(l) ? Math.Clamp(l, -1f, 1f) : 0f;
+            var safeR = float.IsFinite(r) ? Math.Clamp(r, -1f, 1f) : 0f;
+            output[i * 2] = (short)(safeL * short.MaxValue);
+            output[i * 2 + 1] = (short)(safeR * short.MaxValue);
         }
 
         return output;

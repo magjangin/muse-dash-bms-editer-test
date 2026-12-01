@@ -54,11 +54,14 @@ public partial class MainWindow
 
             var focused = FocusManager?.GetFocusedElement();
 
+            var hasControlOnly = e.KeyModifiers.HasFlag(KeyModifiers.Control)
+                && (e.KeyModifiers & (KeyModifiers.Alt | KeyModifiers.Meta)) == 0;
+
             // 글자를 치는 중이어도 저장·열기·새로 만들기는 받는다. BPM 을 고치고 바로 Ctrl+S 를 눌렀는데
             // 아무 일도 안 일어나면 저장된 줄 알고 넘어가게 된다. 되돌리기(Ctrl+Z/Y)만 글자 칸의 것이다.
             if (IsWithin<TextBox>(focused))
             {
-                if (e.KeyModifiers.HasFlag(KeyModifiers.Control) && e.Key is Key.S or Key.O or Key.N)
+                if (hasControlOnly && e.Key is Key.S or Key.O or Key.N)
                 {
                     // 숫자 칸은 포커스를 잃어야 값이 확정된다. 그래야 방금 친 BPM 이 저장에 들어간다.
                     if (IsWithin<NumericUpDown>(focused))
@@ -70,7 +73,7 @@ public partial class MainWindow
                 return;
             }
 
-            if (e.KeyModifiers.HasFlag(KeyModifiers.Control))
+            if (hasControlOnly)
             {
                 HandleControlShortcut(e);
                 return;
@@ -137,10 +140,10 @@ public partial class MainWindow
         // 격자 편집 키(선택 해제·삭제·이동). 격자에서도 창에서도 같은 규칙을 쓴다.
         private void HandleEditorKey(KeyEventArgs e)
         {
-            if (DataContext is not MainWindowViewModel vm)
+            if (e.KeyModifiers != KeyModifiers.None || DataContext is not MainWindowViewModel vm)
                 return;
 
-            if (e.KeyModifiers == KeyModifiers.None && TryHandlePlainKey(vm, e.Key))
+            if (TryHandlePlainKey(vm, e.Key))
             {
                 e.Handled = true;
                 return;

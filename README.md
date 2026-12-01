@@ -9,7 +9,7 @@
 ![.NET 10](https://img.shields.io/badge/.NET-10.0-512BD4)
 ![Avalonia 12](https://img.shields.io/badge/Avalonia_UI-12-8B44AC)
 ![Windows](https://img.shields.io/badge/platform-Windows-0078D4)
-![version](https://img.shields.io/badge/version-0.2.1-lightgrey)
+![version](https://img.shields.io/badge/version-0.2.3-lightgrey)
 ![status](https://img.shields.io/badge/status-testing-orange)
 
 > [!NOTE]
@@ -74,7 +74,7 @@
 ### ✏️ 편집 도구
 - 격자 스냅 on/off (잇단음은 끄고 찍기), 세로·가로 보기 전환, 네모/동그라미 노트 모양.
 - 🖼️ 노트 그림을 가져오면 몬스터·보스·하트·음표·씬 전환이 **게임 그림 그대로** 보이고, 위/아래에서 등장하는 노트에는 **방향 삼각형**이 붙습니다.
-  오른쪽 패널의 **노트 속도 표시** 체크(**네모를 동그라미로 바꾸기** 아래)를 켜면 그림 왼쪽 위에 속도(1~3) 숫자 배지가 함께 나옵니다 (기본은 꺼짐).
+  오른쪽 패널의 **노트 속도 표시** 체크(**안 쓰는 채널 숨기기** 아래)를 켜면 그림 왼쪽 위에 속도(1~3) 숫자 배지가 함께 나옵니다 (기본은 꺼짐).
 - **되돌리기 / 다시 하기** (`Ctrl+Z` · `Ctrl+Y`) — 노트와 키음 표를 함께 되돌립니다.
 - 🧰 조건 검색 · 일괄 삭제 · 일괄 교체 · 마디 이동 복사 · **구간 씬 바꾸기** (노트 키음을 그 씬 것으로 바꾸고 씬 전환 노트까지 넣음)
 - 🎛️ 컨트롤 패널: 레인·키음별로 노트를 한꺼번에 골라 포커스·미리듣기·교체
@@ -166,7 +166,7 @@
 # 실행
 dotnet run --project "muse dash bms editer/muse dash bms editer.csproj"
 
-# 테스트 (470개 넘는 단위·통합 테스트, 화면 없이 창까지 띄워 확인)
+# 테스트 (537개 단위·통합 테스트, 화면 없이 창까지 띄워 확인)
 dotnet test "muse dash bms editer.slnx"
 
 # [추천] 한 번에 빌드 (1번 개인용 + 2번 릴리즈용 둘 다 빌드)
@@ -193,8 +193,8 @@ dotnet publish "muse dash bms editer/muse dash bms editer.csproj" -p:PublishProf
   그림은 직접 만들어야 합니다: [Spine Support Tool](https://github.com/magjangin/spine-support-tool)로 게임 번들에서 노트·보스를 렌더한 뒤,
   에디터의 **편집 → 노트 그림 가져오기...** 에서 그 렌더 폴더를 고르면 `%LOCALAPPDATA%\muse dash bms editer\note_icons` 에 자동으로 만들어집니다.
   (뮤즈 대시를 가지고 있어야 하고, 만든 그림은 개인 용도로만 쓰세요.)
-- **다운믹스 결과는 리듬 뼈대입니다.** 건반 BMS에는 뮤즈 대시 노트 종류 정보가 없어서, 종류는 사람이 얹어야 합니다.
-  변환은 실제 차트 20곡으로 확인했지만, 그 결과로 한 곡을 끝까지 완성해 게임에서 플레이해 본 적은 아직 없습니다.
+- **다운믹스 결과는 리듬 뼈대입니다.** 앱 내 기본 변환기는 건반 BMS에서 지상/공중 리듬 뼈대와 홀드만 뽑아 줍니다.
+  씬 몬스터·연출·클라이맥스 전환과 1:1 원형 커버까지 한 번에 입히는 오가닉 CLI 파이프라인은 `tools/` (`downmix_variety_master.py`, `convert_circle_cover.py`)에서 별도로 제공합니다.
 - **`#RANDOM` 분기는 보존만 합니다.** 분기를 골라서 보거나 편집할 수는 없습니다.
 - **Windows 전용**입니다.
 
@@ -211,7 +211,8 @@ muse dash bms editer/
 ├── ViewModels/      MVVM 뷰모델 (CommunityToolkit.Mvvm)
 ├── Views/           창과 격자·파형·영상 컨트롤
 └── Profiles/        게임별 홀드 짝 규칙 (JSON, exe 안에 포함)
-muse dash bms editer.Tests/   xUnit + Avalonia Headless 테스트
+muse dash bms editer.Tests/   xUnit + Avalonia Headless 테스트 (537개)
+tools/                        오가닉 다운믹스 · 1:1 원형 커버 Python CLI 도구
 docs/                         설계 원리, 게임별 가이드, 계획서, 이슈 기록
 ```
 
