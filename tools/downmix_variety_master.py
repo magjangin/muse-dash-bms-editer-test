@@ -22,6 +22,7 @@ PLAY_CHANNELS = ("16", "11", "12", "13", "14", "15", "18")
 PLAY_CHANNEL_SET = frozenset(PLAY_CHANNELS)
 MAX_SLOTS_PER_LINE = 1920
 DATA_LINE_RE = re.compile(r"^#(\d{3,})([0-9A-Za-z]{2}):(.*)$")
+WAV_LINE_RE = re.compile(r"^#WAV(?!CMD\b)([0-9A-Za-z]{2,3})\s+", re.IGNORECASE)
 
 # Rich Scene 6 Speed 2 Palette
 SCENE_6 = {
@@ -113,7 +114,7 @@ def read_bms_lines(path: str) -> list[str]:
 
 def load_wav_lines(template_path: str) -> list[str]:
     lines = read_bms_lines(template_path)
-    return [line.rstrip("\r\n") for line in lines if line.lstrip().upper().startswith("#WAV")]
+    return [line.rstrip("\r\n") for line in lines if WAV_LINE_RE.match(line.lstrip())]
 
 
 def _split_channel_notes_by_resolution(
@@ -180,6 +181,15 @@ def build_downmix(
 
     lines = read_bms_lines(sixtar_path)
 
+    uses_3digit = False
+    for raw_line in lines:
+        m_wav = WAV_LINE_RE.match(raw_line.lstrip())
+        if m_wav and len(m_wav.group(1)) >= 3:
+            uses_3digit = True
+            break
+
+    chunk_size = 3 if uses_3digit else 2
+    empty_tok = "0" * chunk_size
     meas_events = defaultdict(lambda: defaultdict(list))
     max_meas = 0
 
@@ -193,13 +203,12 @@ def build_downmix(
         d = m_chan.group(3).strip().upper()
         if m > max_meas:
             max_meas = m
-        chunk_size = 2
         total_chunks = len(d) // chunk_size
         if total_chunks == 0:
             continue
         for i in range(total_chunks):
             tok = d[i * chunk_size : (i + 1) * chunk_size]
-            if tok != "00":
+            if tok != empty_tok:
                 meas_events[m][i / total_chunks].append((c, tok))
 
     # 1. Holds handling (플레이 채널만 추출하고 0길이·끝 덮어쓰기를 방지)
@@ -210,9 +219,9 @@ def build_downmix(
             for c, tok in meas_events[m][f]:
                 if c not in PLAY_CHANNEL_SET:
                     continue
-                if tok == "02":
+                if tok in ("02", "002"):
                     active_starts[c] = (m, f)
-                elif tok == "03" and c in active_starts:
+                elif tok in ("03", "003") and c in active_starts:
                     s_m, s_f = active_starts.pop(c)
                     if (m + f) > (s_m + s_f) + 1e-6:
                         channel_holds[c].append((s_m, s_f, m, f))
@@ -366,7 +375,7 @@ def build_downmix(
             pos = m + f
             dt = pos - last_tap_pos
             evs = meas_events[m][f]
-            tap_keys = [e for e in evs if e[0] in PLAY_CHANNEL_SET and e[1] == "01"]
+            tap_keys = [e for e in evs if e[0] in PLAY_CHANNEL_SET and e[1] in ("01", "001")]
 
             if not tap_keys:
                 continue

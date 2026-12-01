@@ -31,8 +31,8 @@ public sealed unsafe partial class KeySoundPlayer : IDisposable
     // Lazy 로 감싼다. 미리 읽기와 재생이 같은 파일을 동시에 집어도 디코딩은 한 번만 돈다.
     private readonly ConcurrentDictionary<string, Lazy<PcmAudioData?>> _cache = new(StringComparer.OrdinalIgnoreCase);
 
-    // 지금 백그라운드에서 읽는 중인 재생 요청. 같은 파일이 연달아 와도 한 번만 울린다.
-    private readonly ConcurrentDictionary<string, byte> _pendingPlays = new(StringComparer.OrdinalIgnoreCase);
+    // 지금 백그라운드에서 읽는 중인 재생 요청과 세대. 같은 파일이 연달아 와도 한 번만 울린다.
+    private readonly ConcurrentDictionary<string, int> _pendingPlays = new(StringComparer.OrdinalIgnoreCase);
 
     // 파일이 없다고 확인한 시각 + 다시 볼 때까지의 여유. (값은 Environment.TickCount64 기준)
     private readonly ConcurrentDictionary<string, long> _missingUntil = new(StringComparer.OrdinalIgnoreCase);
@@ -58,6 +58,7 @@ public sealed unsafe partial class KeySoundPlayer : IDisposable
     private readonly IntPtr[] _buffers = new IntPtr[BufferCount];
     private readonly IntPtr[] _headerPtrs = new IntPtr[BufferCount];
     private Thread? _playbackThread;
+    private bool _buffersAllocated;
     private readonly AutoResetEvent _wakeEvent = new(false);
     private int _disposed;
     private int _cacheGeneration;
@@ -76,19 +77,31 @@ public sealed unsafe partial class KeySoundPlayer : IDisposable
 
     public KeySoundPlayer()
     {
-        for (var i = 0; i < BufferCount; i++)
+        // 실제 첫 키음 재생 시점까지 OS 스레드와 비관리 버퍼 할당을 지연한다.
+    }
+
+    private void EnsureWorkerStartedLocked()
+    {
+        if (_playbackThread is not null || IsDisposed)
+            return;
+
+        if (!_buffersAllocated)
         {
-            _buffers[i] = Marshal.AllocHGlobal(BufferFrames * BlockAlign);
-            _headerPtrs[i] = Marshal.AllocHGlobal(sizeof(WaveHeader));
-            var hdr = (WaveHeader*)_headerPtrs[i];
-            hdr->Data = _buffers[i];
-            hdr->BufferLength = BufferFrames * BlockAlign;
-            hdr->BytesRecorded = 0;
-            hdr->User = IntPtr.Zero;
-            hdr->Flags = WHDR_DONE;
-            hdr->Loops = 0;
-            hdr->Next = IntPtr.Zero;
-            hdr->Reserved = IntPtr.Zero;
+            for (var i = 0; i < BufferCount; i++)
+            {
+                _buffers[i] = Marshal.AllocHGlobal(BufferFrames * BlockAlign);
+                _headerPtrs[i] = Marshal.AllocHGlobal(sizeof(WaveHeader));
+                var hdr = (WaveHeader*)_headerPtrs[i];
+                hdr->Data = _buffers[i];
+                hdr->BufferLength = BufferFrames * BlockAlign;
+                hdr->BytesRecorded = 0;
+                hdr->User = IntPtr.Zero;
+                hdr->Flags = WHDR_DONE;
+                hdr->Loops = 0;
+                hdr->Next = IntPtr.Zero;
+                hdr->Reserved = IntPtr.Zero;
+            }
+            _buffersAllocated = true;
         }
 
         StartAudioWorker();
@@ -123,7 +136,9 @@ public sealed unsafe partial class KeySoundPlayer : IDisposable
         if (!File.Exists(filePath))
             return null;
 
-        var lazy = _cache.GetOrAdd(filePath, static path => new Lazy<PcmAudioData?>(() => WavDecoder.Decode(path)));
+        var lazy = _cache.GetOrAdd(filePath, static path => new Lazy<PcmAudioData?>(
+            () => WavDecoder.Decode(path, out var isValidSilent)
+                ?? (isValidSilent ? new PcmAudioData(Array.Empty<short>(), WavDecoder.TargetSampleRate, WavDecoder.TargetChannels) : null)));
         if (IsDisposed || Volatile.Read(ref _cacheGeneration) != expectedGeneration)
         {
             _cache.TryRemove(KeyValuePair.Create(filePath, lazy));
@@ -154,6 +169,7 @@ public sealed unsafe partial class KeySoundPlayer : IDisposable
         StopAll();
         _cache.Clear();
         _missingUntil.Clear();
+        _pendingPlays.Clear();
     }
 
     public void PreloadAsync(IEnumerable<string> filePaths)
@@ -198,7 +214,7 @@ public sealed unsafe partial class KeySoundPlayer : IDisposable
             return;
 
         var generation = Volatile.Read(ref _cacheGeneration);
-        if (_pendingPlays.TryAdd(filePath, 0))
+        if (_pendingPlays.TryAdd(filePath, generation))
             Task.Run(() => LoadAndPlay(filePath, generation));
     }
 
@@ -223,7 +239,7 @@ public sealed unsafe partial class KeySoundPlayer : IDisposable
         }
         finally
         {
-            _pendingPlays.TryRemove(filePath, out _);
+            _pendingPlays.TryRemove(KeyValuePair.Create(filePath, generation));
         }
     }
 
@@ -240,15 +256,19 @@ public sealed unsafe partial class KeySoundPlayer : IDisposable
         if (pcm.Samples.Length == 0)
             return;
 
-        if (IsDisposed)
-            return;
-
         lock (_lock)
         {
+            if (IsDisposed)
+                return;
+
+            EnsureWorkerStartedLocked();
             if (_activeVoices.Count >= MaxActiveVoices)
                 _activeVoices.RemoveAt(0);
             _activeVoices.Add(new Voice(pcm.Samples));
         }
+
+        if (IsDisposed)
+            return;
 
         try
         {
@@ -317,6 +337,27 @@ public sealed unsafe partial class KeySoundPlayer : IDisposable
         }
 
         CloseWaveOut();
+    }
+
+    internal static void ApplyGainAndClamp(int[] mixBuffer, short[] shortBuffer, int gain)
+    {
+        if (gain <= 0)
+        {
+            Array.Clear(shortBuffer, 0, shortBuffer.Length);
+            return;
+        }
+
+        if (gain == 256)
+        {
+            // 기본 볼륨(100%): 곱셈·비트 쉬프트 생략 Fast Path + 최종 1회 클램핑
+            for (var i = 0; i < shortBuffer.Length; i++)
+                shortBuffer[i] = (short)Math.Clamp(mixBuffer[i], short.MinValue, short.MaxValue);
+            return;
+        }
+
+        // 볼륨 스케일링 + 최종 1회 클램핑
+        for (var i = 0; i < shortBuffer.Length; i++)
+            shortBuffer[i] = (short)Math.Clamp((mixBuffer[i] * gain) >> 8, short.MinValue, short.MaxValue);
     }
 
     private void MixOneBuffer(int[] mixBuffer, short[] shortBuffer, ref int currentBufferIndex, ref int silentBuffersCount)
@@ -401,17 +442,9 @@ public sealed unsafe partial class KeySoundPlayer : IDisposable
             {
                 Array.Clear(shortBuffer, 0, shortBuffer.Length);
             }
-            else if (gain == 256)
-            {
-                // 기본 볼륨(100%): 곱셈·비트 쉬프트 생략 Fast Path + 최종 1회 클램핑
-                for (var i = 0; i < shortBuffer.Length; i++)
-                    shortBuffer[i] = (short)Math.Clamp(mixBuffer[i], short.MinValue, short.MaxValue);
-            }
             else
             {
-                // 볼륨 스케일링 + 최종 1회 클램핑
-                for (var i = 0; i < shortBuffer.Length; i++)
-                    shortBuffer[i] = (short)Math.Clamp((mixBuffer[i] * gain) >> 8, short.MinValue, short.MaxValue);
+                ApplyGainAndClamp(mixBuffer, shortBuffer, gain);
             }
         }
 
@@ -540,13 +573,20 @@ public sealed unsafe partial class KeySoundPlayer : IDisposable
 
     public void Dispose()
     {
-        if (Interlocked.Exchange(ref _disposed, 1) != 0)
-            return;
+        Thread? threadToJoin;
+        lock (_lock)
+        {
+            if (Interlocked.Exchange(ref _disposed, 1) != 0)
+                return;
+            threadToJoin = _playbackThread;
+            _playbackThread = null;
+        }
+
         _wakeEvent.Set();
 
         try
         {
-            _playbackThread?.Join();
+            threadToJoin?.Join();
         }
         catch
         {
@@ -570,8 +610,10 @@ public sealed unsafe partial class KeySoundPlayer : IDisposable
             }
         }
 
+        _buffersAllocated = false;
         _wakeEvent.Dispose();
         _cache.Clear();
+        _pendingPlays.Clear();
     }
 
     private const int WHDR_DONE = 0x00000001;

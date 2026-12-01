@@ -16,8 +16,13 @@ public sealed partial class MainWindowViewModel
             return;
         }
 
-        PlayFrom(IsPlaybackCursorVisible ? PlaybackPositionSeconds : 0);
+        PlayFrom(ResolvePlayStartSeconds());
     }
+
+    internal double ResolvePlayStartSeconds() =>
+        IsPlaybackCursorVisible && PlaybackPositionSeconds < OggDurationSeconds - 0.01
+            ? PlaybackPositionSeconds
+            : 0;
 
     // 사용자에게 알려야 할 일. 예전에는 재생에 실패해도 LastErrorMessage 에 담기만 하고
     // 띄우는 곳이 없어서, 스페이스를 눌러도 아무 반응이 없는 것처럼 보였다.

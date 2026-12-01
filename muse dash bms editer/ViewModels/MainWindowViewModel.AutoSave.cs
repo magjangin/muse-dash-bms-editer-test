@@ -145,7 +145,14 @@ public sealed partial class MainWindowViewModel
         _fileStamp = FileStampOf(entry.Meta.OriginalPath);
         _externalChangeNotified = _fileStamp;
 
-        AutoSave?.Adopt(entry);
+        try
+        {
+            AutoSave?.Adopt(entry);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            System.Diagnostics.Debug.WriteLine($"자동 저장 인계 실패: {ex.Message}");
+        }
         MarkDirty();
         _autoSavedRevision = _documentRevision;
         return true;

@@ -7,7 +7,7 @@
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ApplicationIcon>Assets\icon.ico</ApplicationIcon>
-    <Version>0.2.3</Version>
+    <Version>0.2.4</Version>
     <Product>muse dash 1 bms editer</Product>
     <Company>magjangin</Company>
     <Description>BMS Chart Editor for Muse Dash</Description>
@@ -16,7 +16,11 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <AvaloniaResource Include="Assets\**" />
+    <AvaloniaResource Include="Assets\*.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="muse dash bms editer.Tests" />
   </ItemGroup>
 
   <!-- 게임 프로파일(홀드 짝 규칙)은 exe 안에 넣는다.

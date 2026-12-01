@@ -146,10 +146,12 @@ public sealed partial class SceneWavResolver
                 _toggleTemplate = entry;
         }
 
-        _usedKeys.UnionWith(usedKeys);
-        _usedKeys.UnionWith(_byKey.Keys);
         _keyWidth = keyWidth;
         _maxKeyValue = WavKey.MaxValue(keyWidth);
+        foreach (var used in usedKeys)
+            _usedKeys.Add(used.Length < _keyWidth ? used.PadLeft(_keyWidth, '0') : used);
+        foreach (var used in _byKey.Keys)
+            _usedKeys.Add(used.Length < _keyWidth ? used.PadLeft(_keyWidth, '0') : used);
         _chartFolder = chartFolder;
         _fileExists = fileExists;
     }

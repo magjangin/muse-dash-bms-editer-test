@@ -19,16 +19,17 @@ def convert_cover_to_circle(folder_path: str) -> bool:
         print(f"cover.png not found in {folder_path}", file=sys.stderr)
         return False
 
+    source_path = orig_backup if os.path.exists(orig_backup) else cover_path
+    try:
+        with Image.open(source_path) as opened:
+            src_img = opened.convert("RGBA")
+    except (OSError, UnidentifiedImageError) as exc:
+        print(f"[{os.path.basename(folder_path)}] Failed to open {source_path}: {exc}", file=sys.stderr)
+        return False
+
     if not os.path.exists(orig_backup):
         shutil.copy2(cover_path, orig_backup)
         print(f"Backed up original cover to {orig_backup}")
-
-    try:
-        with Image.open(orig_backup) as opened:
-            src_img = opened.convert("RGBA")
-    except (OSError, UnidentifiedImageError) as exc:
-        print(f"[{os.path.basename(folder_path)}] Failed to open {orig_backup}: {exc}", file=sys.stderr)
-        return False
 
     w, h = src_img.size
     size = min(w, h)

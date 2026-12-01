@@ -133,6 +133,11 @@ docs/                           # 설계 원리, 게임별 가이드, 사양, �
    - **다운믹스/홀드/도구/빌드 정비**: `KeyboardChartReader` 스타트레일 `Gate` 무대장치 제거·`#WAVCMD` 오탐 차단, `MuseDashKeyResolver` 속도 1~3 인식·단일 정렬, `DownmixEngine` O(1) 홀드 겹침 검사, `HoldPairingEngine`/`HoldRoleClassifier` 대소문자 통일·`UNBEATABLE` 끝 누락 `ParityBreak` 감지·`unbeatable`/`deflate` `downmix` 배치 추가, `tools/*.py` 하드코딩 `H:\` 경로 제거 및 `argparse` CLI 전환·홀드 패리티 덮어쓰기/오프바이원 수정, `build_personal.ps1`/`build_release.ps1` 2회차 삭제 크래시(`-Recurse` 제거) 및 `dotnet clean -c Release` 적용(`--no-incremental` 오류 해소), `win-x64.pubxml` 제거.
    - **ViewModels/Views 렌더/수명주기 안정화**: `TimelineControlBase.EnumerateGridLines` 고BPM 무한 루프 종료 가드, `NoteGridControl` `AffectsMeasure`에서 `NotesProperty` 분리, `WavPaletteWindow` 숨겨진 `WrapPanel` 컨테이너 0개화(`IconItems`/`ListItems`), `VideoPreviewControl` 3중 네비게이션 및 무비디오 JS 할당 제거, `ClearAudio()` 호출 통일 및 다운믹스 시 `CurrentFilePath` 초기화, `OffsetInTime` 0마디 0위치 도달 허용, 키보드/포인터/모달 재진입·`App.EmergencySave` 해제 정리.
 
+19. **2차 심층 감사·키 충돌/O(N²) 병목/메모리 누수 해결 및 패키징 경량화 (v0.2.4)**:
+   - **키 충돌·성능 병목·오디오 계약**: 2/3자리 혼용 `#WAV` 키 패딩 정규화(`SceneSwap`, `MuseDashKeyResolver`, `BmsWriter`), `ChartTimeline.EnsureBoundaryLocked` 기하급수적 스냅샷 확장(O(N²) 제거), `BmsParser` 레거시 인코딩 직접 경로 우선 확인 및 `#IF` 내 비-`#` 주석 보존, `Program.cs` `Path.GetFullPath` 정규화, `WavDecoder` 0샘플 무음 더미 식별(`out isValidSilent`) + `KeySoundPlayer` 지연 워커/버퍼 초기화 & `_pendingPlays` generation 추적으로 스레드/메모리 누수 차단, `OggAudioPlayer` 안전 핸들 대입, `NoteIconImporter` `TrySavePng` 읽기전용 해제·예외 격리 및 보스 1회 인코딩, `KeyboardChartReader` `muse_dash` 오탐 제외, `GameProfileCatalog` `null` 리스트 요소 제거.
+   - **ViewModels/Views 누수·상태/입력 방어**: `App.ClearEmergencySave` `Equals` 사용(정적 누수 해결), `MainWindow.Files`/`Desktop` 드롭 취소 가드 및 재진입 방지(`_isFileDialogOpen`, `_isConfirmDialogOpen`), 곡 전환 `LoadBms(..., clearAudio: true)` / 다운믹스 선제 `StopPlayback`+`ClearAudio`로 `MeasureCount` 팽창 방지, `VideoPreviewControl` 비동기 init 중 `_isPlaying` 보존, `RemoveWavAsync` 중복 키 유지, `RefreshNoteIcons` 퇴역 카탈로그 스냅샷 해제, `WavPaletteViewModel` 단일 알림 및 `SelectedWavItem` 하이라이트 유지, `TryDetectAudioOffsetMs` ±0.2초 클램프, `PlaceToggle` 빈 레인 우선 확인, `Play()` 곡 끝 재시작(`ResolvePlayStartSeconds`), `Ctrl+휠` `_pendingZoomAnchor` 병합, `OnSelectedWavItemChanged` 히스토리 추적, `OnWindowClosing` `NumberBox` 포커스 커밋.
+   - **패키징·리소스 위생**: `.csproj` `<AvaloniaResource Include="Assets\*.ico" />`로 미사용 PNG 3종(~4.53MB) 번들링 제외, `build_release.ps1` `*.png` 일치 복사, `.gitignore` Python 캐시(`__pycache__/`, `*.py[cod]`, `.venv/`) 추가, `tools/*.py` 백업 오염 방지 및 `#WAVCMD`/3자리 BMS 지원.
+
 ---
 
 ## 4. 커스텀 에셋 주입 파이프라인 & UID 규칙
@@ -202,14 +207,14 @@ docs/                           # 설계 원리, 게임별 가이드, 사양, �
 | :--- | :--- | :--- |
 | **[`build_personal.bat`](build_personal.bat)** | `publish/personal/muse dash 1 bms editer 1.exe` | **[1번: 개인용]** 골드 아이콘 + 에셋 100% 내장 단일 exe 패키징 |
 | **[`build_release.bat`](build_release.bat)** | `publish/release/muse dash 1 bms editer 2.exe` | **[2번: 릴리즈용]** 블루 아이콘 + 외부 `note_icons` 폴더 세트 패키징 |
-| **[`build_publish.bat`](build_publish.bat)** | 둘 다 | 기존 산출물 삭제 후 1번과 2번을 순차적으로 클린 패키징 |
+| **[`build_publish.bat`](build_publish.bat)** | 둘 다 | 기존 산출물 삭제 후 **2번(릴리즈용) → 1번(개인용)** 순서로 클린 패키징 |
 | **[`run_personal.bat`](run_personal.bat)** | 실행 | 1번 개인용 exe를 바로 실행 (없으면 자동 빌드 후 실행) |
 
 ---
 
 ## 7. 검증 현황 & 문서 점검 체크리스트
 
-* **현재 버전**: v0.2.3 (`.csproj` 의 `Version`). **테스트 537개 전부 통과** (2026-12-01, `dotnet test "muse dash bms editer.slnx" --configuration Release`). Release 빌드 경고 0개.
+* **현재 버전**: v0.2.4 (`.csproj` 의 `Version`). **테스트 554개 전부 통과** (2026-12-01, `dotnet test "muse dash bms editer.slnx" --configuration Release`). Release 빌드 경고 0개.
   일부 "실제 차트" 테스트는 개발 PC 의 게임 폴더를 읽고, 없으면 통과로 끝납니다.
 * **문서를 고칠 때 같이 볼 곳**: 새 서비스/뷰모델을 추가하면 [`docs/architecture/code_explanation.md`](docs/architecture/code_explanation.md) 의 표와 테스트 묶음 표,
   버전·테스트 수가 바뀌면 `docs/issues/known_issues.md` 머리말과 이 절을 함께 갱신하십시오 (이전에 224개로 굳어 있던 적이 있습니다).

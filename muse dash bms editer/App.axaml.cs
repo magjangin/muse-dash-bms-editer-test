@@ -58,11 +58,11 @@ public partial class App : Application
     }
 
     // 죽기 직전에 부르는 비상 저장. 다른 스레드에서도 불릴 수 있어 창을 거치지 않고 뷰모델을 직접 잡아 둔다.
-    public static System.Func<bool>? EmergencySave { get; private set; }
+    public static System.Func<bool>? EmergencySave { get; internal set; }
 
     internal static void ClearEmergencySave(System.Func<bool>? expected)
     {
-        if (ReferenceEquals(EmergencySave, expected))
+        if (Equals(EmergencySave, expected))
             EmergencySave = null;
     }
 
