@@ -228,9 +228,11 @@ public sealed partial class NoteSearchViewModel : OwnerObservingViewModel
         var matches = FindMatches();
         if (!await ConfirmBulkAsync(matches.Count, "지웁니다"))
         {
+            if (IsDisposed) return;
             StatusMessage = "지우지 않았습니다.";
             return;
         }
+        if (IsDisposed) return;
 
         var removed = Owner.DeleteNotes(matches);
         StatusMessage = removed == 0
@@ -293,9 +295,11 @@ public sealed partial class NoteSearchViewModel : OwnerObservingViewModel
         var matches = FindMatches();
         if (!await ConfirmBulkAsync(matches.Count, $"#{normalizedKey} 로 바꿉니다"))
         {
+            if (IsDisposed) return;
             StatusMessage = "바꾸지 않았습니다.";
             return;
         }
+        if (IsDisposed) return;
 
         var changed = Owner.ReplaceWavKey(matches, normalizedKey);
         ReplacementWavKey = normalizedKey;

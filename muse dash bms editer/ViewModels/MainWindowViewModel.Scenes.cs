@@ -202,13 +202,7 @@ public sealed partial class MainWindowViewModel
         List<BmsNote> added,
         List<string> warnings)
     {
-        var key = resolver.ResolveToggle(scene, out var failure);
-        if (key is null)
-        {
-            warnings.Add($"{measure}마디에 씬 전환 노트를 넣지 못했습니다. {failure}");
-            return null;
-        }
-
+        string? freeLane = null;
         foreach (var lane in SceneToggleLanes)
         {
             if (!Chart.Lanes.Any(l => l.Id == lane))
@@ -216,23 +210,36 @@ public sealed partial class MainWindowViewModel
 
             var taken = Chart.Notes.Any(n => n.LaneId == lane && IsAt(n, measure, 0.0) && !removed.Contains(n))
                         || added.Any(n => n.LaneId == lane && IsAt(n, measure, 0.0));
-            if (taken)
-                continue;
-
-            added.Add(new BmsNote
+            if (!taken)
             {
-                Measure = measure,
-                LaneId = lane,
-                Position = 0.0,
-                WavKey = key,
-                Type = NoteType.Normal,
-            });
-            return lane;
+                freeLane = lane;
+                break;
+            }
         }
 
-        warnings.Add($"{measure}마디 첫 박의 {string.Join("·", SceneToggleLanes)} 레인이 모두 차 있어 "
-                     + $"{int.Parse(scene)}번 씬 전환 노트를 넣지 못했습니다. 손으로 넣어 주세요.");
-        return null;
+        if (freeLane is null)
+        {
+            warnings.Add($"{measure}마디 첫 박의 {string.Join("·", SceneToggleLanes)} 레인이 모두 차 있어 "
+                         + $"{int.Parse(scene)}번 씬 전환 노트를 넣지 못했습니다. 손으로 넣어 주세요.");
+            return null;
+        }
+
+        var key = resolver.ResolveToggle(scene, out var failure);
+        if (key is null)
+        {
+            warnings.Add($"{measure}마디에 씬 전환 노트를 넣지 못했습니다. {failure}");
+            return null;
+        }
+
+        added.Add(new BmsNote
+        {
+            Measure = measure,
+            LaneId = freeLane,
+            Position = 0.0,
+            WavKey = key,
+            Type = NoteType.Normal,
+        });
+        return freeLane;
     }
 
     // 새 #WAV 정의의 경로를 정할 기준 폴더. 저장된 차트면 그 폴더,

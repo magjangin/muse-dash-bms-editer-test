@@ -114,7 +114,7 @@
 | 파일명 | 쓰는 곳 |
 | :--- | :--- |
 | **[muse_dash.json](../../muse%20dash%20bms%20editer/Profiles/muse_dash.json)** | **에디터의 홀드 · 샌드백 짝 검사가 쓰는 유일한 프로파일**입니다(`MainWindowViewModel.Holds`). UID 표와 `Alternate` 규칙이 들어 있습니다. |
-| [startrail.json](../../muse%20dash%20bms%20editer/Profiles/startrail.json) · [gunvolt.json](../../muse%20dash%20bms%20editer/Profiles/gunvolt.json) · [stargazer.json](../../muse%20dash%20bms%20editer/Profiles/stargazer.json) · [deflate.json](../../muse%20dash%20bms%20editer/Profiles/deflate.json) · [unbeatable.json](../../muse%20dash%20bms%20editer/Profiles/unbeatable.json) | **건반 BMS 가져오기가 원본 차트를 읽을 때만** 씁니다. 롱노트 규칙과 근거 코드(`source`)가 들어 있으며, `startrail` · `gunvolt` · `stargazer` 에는 화면 배치(`downmix`)도 포함됩니다. |
+| [startrail.json](../../muse%20dash%20bms%20editer/Profiles/startrail.json) · [gunvolt.json](../../muse%20dash%20bms%20editer/Profiles/gunvolt.json) · [stargazer.json](../../muse%20dash%20bms%20editer/Profiles/stargazer.json) · [deflate.json](../../muse%20dash%20bms%20editer/Profiles/deflate.json) · [unbeatable.json](../../muse%20dash%20bms%20editer/Profiles/unbeatable.json) | **건반 BMS 가져오기가 원본 차트를 읽을 때만** 씁니다. 롱노트 규칙과 근거 코드(`source`)가 들어 있으며, 위 5종 프로파일 모두 화면 배치(`downmix`)가 포함되어 있습니다. |
 
 ---
 

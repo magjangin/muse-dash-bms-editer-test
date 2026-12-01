@@ -106,8 +106,7 @@ public partial class MainWindow
                     e.Handled = true;
                     break;
                 case Key.N:
-                    if (DataContext is MainWindowViewModel vm)
-                        vm.NewFileCommand.Execute(null);
+                    ExecuteIfPossible(v => v.NewFileCommand);
                     e.Handled = true;
                     break;
 

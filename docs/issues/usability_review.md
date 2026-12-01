@@ -121,7 +121,7 @@
   네트워크 드라이브처럼 `Replace` 가 안 되는 곳에서는 `.bak` 이 아예 안 남습니다.
 * **왜 문제인가** — "잘못 저장한 것을 **두 번 저장한 뒤에** 알아채는" 순간 원래 내용이 없습니다. 되돌리기는 앱을 끄면 사라지므로 이 경우를 못 막습니다.
 * **고칠 방향** — 둘 중 하나.
-  * (가) `%LocalAppData%\muse dash bms editer\backups\<차트-해시>\yyyyMMdd-HHmmss.bms` 에 **최근 10개** (✅ 구현됨). 곡 폴더는 지금처럼 `.bak` 하나로 깨끗하게 둡니다(현재는 `SafeFileWriter`가 임시 파일로 원자적 교체 후 `.bak` 없이 `backups\` 만 유지).
+  * (가) `%LocalAppData%\muse dash bms editer\backups\<차트-해시>\yyyyMMdd-HHmmss.bms` 에 **최근 10개** (✅ 구현됨). 동시에 [`SafeFileWriter`](../../muse%20dash%20bms%20editer/Services/SafeFileWriter.cs) 가 `File.Replace` 로 곡 폴더 옆에도 직전 `<차트>.bms.bak` 하나를 남깁니다.
   * (나) S-3 자동 저장이 세대를 맡고 `.bak` 은 그대로 둡니다.
   * 어느 쪽이든 **열었을 때의 원본**(첫 저장 직전 상태)은 따로 하나 남겨 두십시오. 가장 되돌리고 싶어지는 것이 그것입니다.
 
@@ -193,7 +193,7 @@
 * **왜 문제인가** — "BPM 을 고치고 바로 `Ctrl+S`" 가 **아무 일도 안 하는데 알림도 없습니다.** 저장된 줄 알고 넘어가기 쉽습니다.
 * **고칠 방향** — `Ctrl+S` · `Ctrl+Shift+S` · `Ctrl+O` · `Ctrl+N` 은 `TextBox` 검사 **앞에서** 처리하십시오.
   `Ctrl+Z`/`Y` 는 글자 되돌리기와 겹치니 지금처럼 글자 칸에 두는 편이 맞습니다.
-  숫자 칸(`NumericUpDown`)은 `Enter` 나 포커스를 잃을 때 값을 확정하므로, 저장 전에 포커스를 격자로 옮겨 **값을 확정한 뒤** 저장해야 합니다.
+  숫자 칸(`NumberBox` / `NumericUpDown`)은 `Enter` 나 포커스를 잃을 때 값을 확정하므로, 저장·창 닫기 전에 포커스를 격자로 옮겨 **값을 확정한 뒤** 저장·종료 확인을 수행합니다.
 
 ### U-4. 재생 중에 어디를 눌러도 멈춘다
 
@@ -345,11 +345,11 @@
 | 무엇 | 어디 | 왜 신경 쓰나 |
 |:---|:---|:---|
 | ✅ (`b253759`) 재생 중 **격자 전체를 초당 30번** 다시 그림 (커서가 격자와 같은 컨트롤) | [`TimelineControlBase`](../../muse%20dash%20bms%20editer/Views/Controls/TimelineControlBase.cs) `AffectsRender` 의 `PlaybackPositionSeconds` | 되돌렸던 뷰포트 컬링(→ [known_issues D](known_issues.md#-d-뷰포트-컬링)) 대신 **커서만 얇은 겹 컨트롤로 떼면** 렌더 결과를 흔들지 않고 부담이 사라집니다 |
-| HEADER 값이 두 곳에 나뉨 — BPM·오프셋만 `Chart.Header` 에 바로 들어가고 나머지는 화면 속성에만 있음 | [`BmsWriter.Write`](../../muse%20dash%20bms%20editer/Services/BmsWriter.cs) 가 헤더 값 7개를 따로 받음 | "가져오기를 되돌리면 레벨·RANK 가 엉뚱해지던" 버그가 이 구조에서 나왔습니다. 전부 `Chart.Header` 로 모으면 이런 종류가 사라집니다. 🛡️ S-3 자동 저장도 헤더를 어디서 읽을지 이 정리를 먼저 하면 간단해집니다 |
+| ✅ HEADER 동기화 — `PullHeaderFromChart` / `CopyHeaderTo` 가 TITLE·ARTIST·GENRE·LEVEL·BPM·PLAYER·RANK·AudioOffsetMs 를 일관되게 왕복 (`BmsWriter.Write` 는 인자 7개 유지) | [`MainWindowViewModel.FileIO.cs`](../../muse%20dash%20bms%20editer/ViewModels/MainWindowViewModel.FileIO.cs) · [`BmsWriter.cs`](../../muse%20dash%20bms%20editer/Services/BmsWriter.cs) | `v0.2.x` 기준 되돌리기/저장 불일치 해소 |
 | 되돌리기가 **이름 문자열**(`"건반 BMS 가져오기"`)을 비교해 문서 전체 복원 여부를 정함. 문서 전체 복사본을 편집마다 뜸 | [`MainWindowViewModel.History.cs`](../../muse%20dash%20bms%20editer/ViewModels/MainWindowViewModel.History.cs) | 이름을 바꾸면 조용히 깨집니다. 스냅샷에 "문서 복원" 플래그를 두면 둘 다 풀립니다 |
 | ✅ (`b253759`) 마디 복사를 되돌리면 원래 고른 노트가 아니라 **빈 선택**이 돌아옴 | [`CopyNotesByMeasureOffset`](../../muse%20dash%20bms%20editer/ViewModels/MainWindowViewModel.Editing.cs) — 선택을 기록보다 먼저 바꿈 | 두 줄 순서만 바꾸면 됩니다 |
-| 테스트 패키지가 오래됨 (`Microsoft.NET.Test.Sdk` 17.3.3 · `xunit` 2.4.2). (이후 v0.2.x 에서 WAV 디코더·복구·렌더링·감사 테스트는 대폭 확충되어 현재 537개 통과, 마디 복사 UI E2E 등 일부만 남음) | [테스트 csproj](../../muse%20dash%20bms%20editer.Tests/muse%20dash%20bms%20editer.Tests.csproj) | |
-| 낡은 글 — plans 문서의 옛 언급, 코드 주석이 가리키는 없는 문서(`hold_pairing_spec.md` · `game_profiles.md`, D-5). *(옛 `win-x64.pubxml` 은 v0.2.3 에서 삭제되어 `personal.pubxml`/`release.pubxml` 로 일원화됨)* | [personal.pubxml](../../muse%20dash%20bms%20editer/Properties/PublishProfiles/personal.pubxml) · [release.pubxml](../../muse%20dash%20bms%20editer/Properties/PublishProfiles/release.pubxml) · [muse_dash_specialization.md §7](../plans/muse_dash_specialization.md) | |
+| 테스트 패키지가 오래됨 (`Microsoft.NET.Test.Sdk` 17.3.3 · `xunit` 2.4.2). (이후 v0.2.x 에서 WAV 디코더·복구·렌더링·감사 테스트는 대폭 확충되어 현재 554개 통과, 마디 복사 UI E2E 등 일부만 남음) | [테스트 csproj](../../muse%20dash%20bms%20editer.Tests/muse%20dash%20bms%20editer.Tests.csproj) | |
+| 낡은 글 — plans 문서의 옛 언급 *(옛 `win-x64.pubxml` 은 v0.2.3 에서 삭제되었고, 코드 주석이 가리키던 없는 문서 `hold_pairing_spec.md` · `game_profiles.md` 도 v0.2.4 에서 실제 문서 링크로 수정됨)* | [personal.pubxml](../../muse%20dash%20bms%20editer/Properties/PublishProfiles/personal.pubxml) · [release.pubxml](../../muse%20dash%20bms%20editer/Properties/PublishProfiles/release.pubxml) · [muse_dash_specialization.md §7](../plans/muse_dash_specialization.md) | |
 
 ---
 

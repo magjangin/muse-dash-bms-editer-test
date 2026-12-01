@@ -10,7 +10,7 @@ namespace bms_editer.Services.Holds;
 // Chart.Notes 를 바꾸지 않는다. 결과는 언제든 버리고 다시 만들 수 있는 파생 정보다.
 // 편집할 때마다 통째로 다시 돈다. 부분 갱신은 캐시가 어긋나는 버그를 부르고,
 // 실측 규모(수백 노트)에서는 전체 재계산이 눈에 띄지 않는다.
-// (docs/specifications/hold_pairing_spec.md §3 불변식 I-3, §7)
+// (docs/architecture/code_explanation.md)
 public static class HoldPairingEngine
 {
     public static HoldPairingResult Pair(

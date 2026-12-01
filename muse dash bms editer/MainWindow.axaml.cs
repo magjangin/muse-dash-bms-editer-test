@@ -99,7 +99,7 @@ public partial class MainWindow : Window
             _boundVm = DataContext as MainWindowViewModel;
             if (_boundVm is not null)
             {
-                _boundVm.ConfirmAsync ??= message => ConfirmWindow.ShowAsync(this, message, "확인");
+                _boundVm.ConfirmAsync ??= ConfirmWithGuardAsync;
                 _boundVm.PropertyChanged += OnViewModelPropertyChanged;
                 _boundVm.ScrollToRatioRequested += ScrollEditorToRatio;
                 _boundVm.UserMessageRequested += OnUserMessageRequested;
@@ -109,6 +109,23 @@ public partial class MainWindow : Window
         }
 
         private bool _isShowingMessageDialog;
+        private bool _isConfirmDialogOpen;
+
+        private async System.Threading.Tasks.Task<bool> ConfirmWithGuardAsync(string message)
+        {
+            if (_isConfirmDialogOpen)
+                return false;
+
+            _isConfirmDialogOpen = true;
+            try
+            {
+                return await ConfirmWindow.ShowAsync(this, message, "확인");
+            }
+            finally
+            {
+                _isConfirmDialogOpen = false;
+            }
+        }
 
         private async void OnUserMessageRequested(string message)
         {
@@ -136,6 +153,10 @@ public partial class MainWindow : Window
 
         private async void OnWindowClosing(object? sender, WindowClosingEventArgs e)
         {
+            // 숫자 입력 칸(BPM 등)에 포커스가 남아 있으면 바인딩이 아직 커밋되지 않아 Dirty 가 false 일 수 있다.
+            if (IsWithin<NumericUpDown>(FocusManager?.GetFocusedElement()))
+                NoteGrid.Focus();
+
             CaptureWindowPlacement();
 
             if (_isClosingConfirmed || DataContext is not MainWindowViewModel vm || !vm.IsDirty)

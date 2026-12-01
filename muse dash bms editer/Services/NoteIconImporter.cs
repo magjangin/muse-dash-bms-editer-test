@@ -343,10 +343,17 @@ public static class NoteIconImporter
                 }
 
                 using var cropped = KeepFrontIfWide(bitmap);
+                using var encoded = EncodePng(cropped);
+                if (encoded is null)
+                {
+                    warnings.Add($"씬 {scene} 보스 PNG 인코딩에 실패했습니다.");
+                    continue;
+                }
+
                 foreach (var suffix in suffixes)
                 {
-                    SavePng(cropped, Path.Combine(target, scene + "01" + suffix + ".png"));
-                    written++;
+                    if (TryWritePngData(encoded, Path.Combine(target, scene + "01" + suffix + ".png"), warnings))
+                        written++;
                 }
             }
 
@@ -489,17 +496,46 @@ public static class NoteIconImporter
             return false;
         }
 
-        SavePng(rotated, targetPath);
-        return true;
+        return TrySavePng(rotated, targetPath, warnings);
     }
 
-    private static void SavePng(SKBitmap bitmap, string path)
+    private static SKData? EncodePng(SKBitmap bitmap)
     {
         using var image = SKImage.FromBitmap(bitmap);
-        using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+        return image.Encode(SKEncodedImageFormat.Png, 100);
+    }
+
+    private static bool TrySavePng(SKBitmap bitmap, string path, List<string> warnings)
+    {
+        using var data = EncodePng(bitmap);
         if (data is null)
-            throw new InvalidOperationException($"PNG 인코딩에 실패했습니다: {Path.GetFileName(path)}");
-        using var stream = File.Create(path);
-        data.SaveTo(stream);
+        {
+            warnings.Add($"PNG 인코딩에 실패했습니다: {Path.GetFileName(path)}");
+            return false;
+        }
+
+        return TryWritePngData(data, path, warnings);
+    }
+
+    private static bool TryWritePngData(SKData data, string path, List<string> warnings)
+    {
+        try
+        {
+            if (File.Exists(path))
+            {
+                var attrs = File.GetAttributes(path);
+                if ((attrs & FileAttributes.ReadOnly) != 0)
+                    File.SetAttributes(path, attrs & ~FileAttributes.ReadOnly);
+            }
+
+            using var stream = File.Create(path);
+            data.SaveTo(stream);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            warnings.Add($"{Path.GetFileName(path)} 쓰기 실패: {ex.Message}");
+            return false;
+        }
     }
 }

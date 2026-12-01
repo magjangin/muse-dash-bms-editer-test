@@ -61,8 +61,6 @@ public sealed partial class WavPaletteViewModel : OwnerObservingViewModel
                 return;
 
             Owner.WavPaletteViewModeIndex = value;
-            OnPropertyChanged();
-            RaiseViewModeFlags();
         }
     }
 
@@ -100,6 +98,7 @@ public sealed partial class WavPaletteViewModel : OwnerObservingViewModel
         OnPropertyChanged(nameof(ListItems));
         OnPropertyChanged(nameof(ShowNoMatch));
         OnPropertyChanged(nameof(StatusText));
+        OnPropertyChanged(nameof(SelectedWavItem));
     }
 
     private void RaiseViewModeFlags()
@@ -112,6 +111,7 @@ public sealed partial class WavPaletteViewModel : OwnerObservingViewModel
         OnPropertyChanged(nameof(ShowIconView));
         OnPropertyChanged(nameof(IconItems));
         OnPropertyChanged(nameof(ListItems));
+        OnPropertyChanged(nameof(SelectedWavItem));
     }
 
     protected override void OnOwnerPropertyChanged(string? propertyName)
@@ -170,6 +170,5 @@ public sealed partial class WavPaletteViewModel : OwnerObservingViewModel
 
         OnPropertyChanged(nameof(TotalCount));
         OnPropertyChanged(nameof(IsEmptyTable));
-        OnPropertyChanged(nameof(StatusText));
     }
 }

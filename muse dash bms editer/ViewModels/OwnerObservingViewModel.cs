@@ -15,6 +15,8 @@ public abstract partial class OwnerObservingViewModel : ObservableObject, IDispo
 {
     private bool _disposed;
 
+    protected bool IsDisposed => _disposed;
+
     protected OwnerObservingViewModel(MainWindowViewModel owner)
     {
         Owner = owner;
