@@ -436,8 +436,8 @@ public sealed class NoteGridControl : TimelineControlBase
             BossMarker.Exit => ("퇴장", BossExitBrush),
             BossMarker.CloseAttack => ("근접", BossCloseAttackBrush),
             BossMarker.Start => ("시작", BossStartBrush),
-            BossMarker.SwitchTo2 => ("원거리1→2", BossSwitchBrush),
-            BossMarker.SwitchTo1 => ("원거리2→1", BossSwitchBrush),
+            BossMarker.SwitchTo2 => ("1→2", BossSwitchBrush),
+            BossMarker.SwitchTo1 => ("2→1", BossSwitchBrush),
             BossMarker.Sandbag => ("샌드백", BossSandbagBrush),
             _ => ("끝", BossEndBrush),
         };
