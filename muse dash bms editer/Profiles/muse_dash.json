@@ -14,7 +14,7 @@
     "typeCodes": { "02": "Hold", "03": "Obstacle", "04": "Sandbag", "09": "Obstacle", "17": "Ghost" },
     "wideOffset": 2,
     "wideLength": 4,
-    "resolvedWideCodes": [ "0101", "0102", "0107", "0108", "0109", "0110", "0113", "0114" ],
+    "resolvedWideCodes": [ "0101", "0102", "0107", "0108", "0109", "0110" ],
     "resolvedTypeCodes": [ "06", "07", "08", "09" ],
     "finalPrefixes": { "0004": "SceneToggle" },
     "blockingKeywords": [ "boss_swap", "boss_out", "boss_in" ],
@@ -22,7 +22,7 @@
     "nameFallbacks": [
       { "keywords": [ "heart", "hp" ], "uidPrefix": "0002", "type": "Heart" },
       { "keywords": [ "score", "note" ], "uidPrefix": "0003", "type": "Score" },
-      { "keywords": [ "sandbag" ], "uidTypeCode": "04", "type": "Sandbag" },
+      { "keywords": [ "sandbag", "multihit", "샌드백" ], "uidTypeCode": "04", "type": "Sandbag" },
       { "keywords": [ "hold", "long" ], "uidTypeCode": "02", "type": "Hold" },
       { "uidTypeCode": "17", "type": "Ghost" }
     ]

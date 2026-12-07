@@ -244,7 +244,7 @@ public sealed class AuditV024Tests : IDisposable
         File.SetAttributes(readOnlyTarget, FileAttributes.ReadOnly);
 
         var result = NoteIconImporter.Import(srcDir, dstDir);
-        Assert.Equal(6, result.Written);
+        Assert.Equal(12, result.Written);
         Assert.True(new FileInfo(readOnlyTarget).Length > 10);
     }
 

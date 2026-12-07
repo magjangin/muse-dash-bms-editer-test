@@ -43,8 +43,8 @@ public static class NoteIconImporter
     // 보스 연출 노트 끝 두 자리 → 쓰는 프레임 동작(앞쪽이 먼저, 없으면 뒤쪽).
     private static readonly (string[] Suffixes, string[] Actions)[] BossFrames =
     {
-        (new[] { "01", "02" }, new[] { "standby" }),
-        (new[] { "07", "08" }, new[] { "far_atk_1_standby", "far_atk_1_end", "standby" }),
+        (new[] { "01", "02", "03", "04", "13", "14" }, new[] { "standby" }),
+        (new[] { "05", "06", "07", "08" }, new[] { "far_atk_1_standby", "far_atk_1_end", "standby" }),
         (new[] { "09", "10" }, new[] { "far_atk_2_standby", "far_atk_2_end", "standby" }),
     };
 
