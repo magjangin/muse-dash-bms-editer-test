@@ -137,6 +137,10 @@ public partial class MainWindow : Window
             {
                 await ConfirmWindow.ShowMessageAsync(this, message, "알림");
             }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[OnUserMessageRequested] {ex}");
+            }
             finally
             {
                 _isShowingMessageDialog = false;
@@ -202,6 +206,10 @@ public partial class MainWindow : Window
 
                 _isClosingConfirmed = true;
                 Close();
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[OnWindowClosing] {ex}");
             }
             finally
             {
