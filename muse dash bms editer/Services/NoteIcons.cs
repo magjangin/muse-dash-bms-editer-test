@@ -24,8 +24,11 @@ public enum BossMarker
     None,
     Enter,
     Exit,
+    CloseAttack,
     Start,
     End,
+    SwitchTo2,
+    SwitchTo1,
     Sandbag,
 }
 
@@ -69,14 +72,14 @@ public sealed class NoteIconCatalog : IDisposable
     // 지금은 눈으로 보고 정한 값이다.
     private static readonly Dictionary<string, double> ScaleByKind = new()
     {
-        // 0112 는 가로로 넓고 낮아서 30px 에서 작아 보였다.
-        ["0112"] = 38.0 / 30.0,
-
         // 0106 은 구슬 오른쪽에 길게 꼬리 선이 달려 있어서, 폭에 맞추면 구슬이 18px 로 줄어든다.
         ["0106"] = 1.7,
 
         // 0211 은 낮고 넓은 날개 네모라 21px 높이로 작아 보였다.
         ["0211"] = 1.2,
+
+        // 0306(할로윈 씬 박쥐 발사체)은 날개가 가로로 넓어(189x100) 기본 폭에 맞추면 몸통이 작아 보인다.
+        ["0306"] = 1.45,
     };
 
     private readonly string _folder;
@@ -149,12 +152,35 @@ public sealed class NoteIconCatalog : IDisposable
         if (!IsBossAction(uid))
             return BossMarker.None;
 
-        return uid.AsSpan(4, 2) switch
+        var scene = uid.AsSpan(0, 2);
+        var yy = uid.AsSpan(4, 2);
+        bool isShiftedScene = scene.SequenceEqual("07") || scene.SequenceEqual("08");
+
+        if (isShiftedScene)
+        {
+            return yy switch
+            {
+                "01" => BossMarker.Enter,
+                "02" => BossMarker.Exit,
+                "03" or "04" => BossMarker.CloseAttack,
+                "05" or "07" => BossMarker.Start,
+                "06" or "08" => BossMarker.End,
+                "09" => BossMarker.SwitchTo2,
+                "10" => BossMarker.SwitchTo1,
+                "13" or "14" => BossMarker.Sandbag,
+                _ => BossMarker.None,
+            };
+        }
+
+        return yy switch
         {
             "01" => BossMarker.Enter,
             "02" => BossMarker.Exit,
-            "05" or "07" or "09" => BossMarker.Start,
-            "06" or "08" or "10" => BossMarker.End,
+            "03" or "05" => BossMarker.CloseAttack,
+            "07" or "09" => BossMarker.Start,
+            "08" or "10" => BossMarker.End,
+            "11" => BossMarker.SwitchTo2,
+            "12" => BossMarker.SwitchTo1,
             "13" or "14" => BossMarker.Sandbag,
             _ => BossMarker.None,
         };
@@ -208,9 +234,9 @@ public sealed class NoteIconCatalog : IDisposable
         if (IsBossAction(uid))
             return BossScale;
 
-        // 지상 톱니바퀴(03/09의 road)는 파티클 꼬리가 가로로 길어 기본 칸에 맞추면 작게 보인다.
+        // 지상 톱니바퀴(03/09의 road)는 파티클 꼬리가 가로로 약간 길어 1.2배로 보정한다.
         if (IsObstacle(uid) && uid.AsSpan(4, 2) is "01" or "07" or "13")
-            return 1.8;
+            return 1.2;
 
         return IsAirDoubleNote(uid) ? AirDoubleNoteScale : 1.0;
     }
@@ -264,6 +290,10 @@ public sealed class NoteIconCatalog : IDisposable
 
             if (prepared is null && baseUid != uid)
                 prepared = Find(baseUid)?.Image;
+
+            // 보스 연출(xx01yy) 중 개별 PNG가 없는 코드(예: 11·12 전환)는 같은 씬 기본 보스 그림(xx0101)을 공유한다.
+            if (prepared is null && IsBossAction(uid) && !uid.AsSpan(4, 2).SequenceEqual("01"))
+                prepared = Find(string.Concat(uid.AsSpan(0, 4), "01"))?.Image;
 
             if (prepared is not null)
                 icon = new NoteIcon(prepared, ScaleFor(baseUid), DirectionOf(baseUid), BossMarkerOf(uid), NoteSpeed.Of(uid));
