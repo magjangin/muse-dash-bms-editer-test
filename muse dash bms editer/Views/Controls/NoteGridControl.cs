@@ -435,6 +435,7 @@ public sealed class NoteGridControl : TimelineControlBase
             BossMarker.Enter => ("등장", BossEnterBrush),
             BossMarker.Exit => ("퇴장", BossExitBrush),
             BossMarker.Start => ("시작", BossStartBrush),
+            BossMarker.Sandbag => ("샌드백", BossSandbagBrush),
             _ => ("끝", BossEndBrush),
         };
 
@@ -458,6 +459,7 @@ public sealed class NoteGridControl : TimelineControlBase
     private static readonly IBrush BossExitBrush = new ImmutableSolidColorBrush(Color.FromRgb(210, 80, 80));
     private static readonly IBrush BossStartBrush = new ImmutableSolidColorBrush(Color.FromRgb(60, 140, 230));
     private static readonly IBrush BossEndBrush = new ImmutableSolidColorBrush(Color.FromRgb(230, 150, 40));
+    private static readonly IBrush BossSandbagBrush = new ImmutableSolidColorBrush(Color.FromRgb(235, 75, 160));
     private static readonly RenderOptions IconRenderOptions = new() { BitmapInterpolationMode = BitmapInterpolationMode.HighQuality };
     private readonly Dictionary<string, FormattedText> _bossMarkerTextCache = new();
 
