@@ -394,7 +394,7 @@ public sealed class NoteGridControl : TimelineControlBase
             DrawSpeedBadge(context, speed, center, width, height, laneThickness);
 
         if (icon.Marker != BossMarker.None)
-            DrawBossMarker(context, icon.Marker, center, width, height);
+            DrawBossMarker(context, icon.Marker, center, width, height, laneThickness);
     }
 
     // 방향 삼각형. 크기는 레인 폭으로만 정해져서, 노트마다 새로 만들지 않고 두 장을 돌려 쓴다.
@@ -427,8 +427,8 @@ public sealed class NoteGridControl : TimelineControlBase
         return geometry;
     }
 
-    // 보스 그림 오른쪽 위 구석에 작은 이름표를 붙인다. 보스 연출 노트에는 방향 삼각형이 붙지 않아서 겹치지 않는다.
-    private void DrawBossMarker(DrawingContext context, BossMarker marker, Point center, double width, double height)
+    // 보스 그림 오른쪽 위 바깥에 작은 이름표를 붙인다. 보스 연출 노트에는 방향 삼각형이 붙지 않아서 겹치지 않는다.
+    private void DrawBossMarker(DrawingContext context, BossMarker marker, Point center, double width, double height, double laneThickness)
     {
         var (label, brush) = marker switch
         {
@@ -446,7 +446,11 @@ public sealed class NoteGridControl : TimelineControlBase
         var padX = 3.0;
         var tagWidth = text.Width + (padX * 2);
         var tagHeight = text.Height + 1;
-        var left = center.X + (width / 2) - tagWidth + BossMarkerShiftRight;
+        // 가로 뷰에서는 시간축 여유가 충분하므로 그림 오른쪽 바깥에 두어 좁은 보스도 가리지 않는다.
+        // 세로 뷰에서는 옆 레인을 침범하지 않게 레인 안쪽으로 맞춘다.
+        var left = IsHorizontalView
+            ? center.X + (width / 2) + BossMarkerGap
+            : Math.Min(center.X + (width / 2) + BossMarkerGap, center.X + (laneThickness / 2) - tagWidth - 1);
         var top = center.Y - (height / 2);
         var rect = new Rect(left, top, tagWidth, tagHeight);
 
@@ -454,8 +458,8 @@ public sealed class NoteGridControl : TimelineControlBase
         context.DrawText(text, new Point(left + padX, top + 0.5));
     }
 
-    // 이름표를 그림 오른쪽 끝보다 이만큼 더 오른쪽으로 둔다. 보스 그림이 작아서 글자가 몸을 가린다.
-    private const double BossMarkerShiftRight = 4;
+    // 이름표 왼쪽 끝을 보스 그림 오른쪽 끝에서 이만큼 띄워 배치한다.
+    private const double BossMarkerGap = 2;
 
     private static readonly IPen BossMarkerPen = new ImmutablePen(Brushes.Black.ToImmutable(), 1);
     private static readonly IBrush BossEnterBrush = new ImmutableSolidColorBrush(Color.FromRgb(60, 190, 90));
