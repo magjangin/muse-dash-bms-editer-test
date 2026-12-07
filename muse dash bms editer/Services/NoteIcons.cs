@@ -26,6 +26,7 @@ public enum BossMarker
     Exit,
     Start,
     End,
+    Sandbag,
 }
 
 // 격자에 그릴 노트 그림 한 장. 그림은 이미 그림자와 빈 여백을 걷어낸 상태다.
@@ -152,8 +153,9 @@ public sealed class NoteIconCatalog : IDisposable
         {
             "01" => BossMarker.Enter,
             "02" => BossMarker.Exit,
-            "07" or "09" => BossMarker.Start,
-            "08" or "10" => BossMarker.End,
+            "05" or "07" or "09" => BossMarker.Start,
+            "06" or "08" or "10" => BossMarker.End,
+            "13" or "14" => BossMarker.Sandbag,
             _ => BossMarker.None,
         };
     }
@@ -161,10 +163,14 @@ public sealed class NoteIconCatalog : IDisposable
     // 씬 전환(0004yy). yy 는 바꿀 씬 번호라 방향이 아니다.
     private static bool IsSceneChange(string uid) => uid.StartsWith("0004", StringComparison.Ordinal);
 
+    private static bool IsObstacle(string uid) =>
+        uid.Length == 6 && !uid.AsSpan(0, 2).SequenceEqual("00")
+        && (uid.AsSpan(2, 2).SequenceEqual("03") || uid.AsSpan(2, 2).SequenceEqual("09"));
+
     public static NoteDirection DirectionOf(string uid)
     {
-        // 씬 전환을 빼먹어서 7번·10번 씬 전환(000407·000410)에 "위에서 등장" 삼각형이 붙었다.
-        if (uid.Length != 6 || IsBossAction(uid) || IsSceneChange(uid))
+        // 씬 전환(0004yy)·보스 연출(xx01yy)·장애물/톱니바퀴(xx03yy, xx09yy)는 위/아래 등장 방향 삼각형을 붙이지 않는다.
+        if (uid.Length != 6 || IsBossAction(uid) || IsSceneChange(uid) || IsObstacle(uid))
             return NoteDirection.None;
 
         uid = SpeedOneOf(uid);
@@ -201,6 +207,10 @@ public sealed class NoteIconCatalog : IDisposable
         // 복선(05)의 공중은 어느 씬이든 위로 길쭉한 막대가 달려 몸통이 작아 보인다.
         if (IsBossAction(uid))
             return BossScale;
+
+        // 지상 톱니바퀴(03/09의 road)는 파티클 꼬리가 가로로 길어 기본 칸에 맞추면 작게 보인다.
+        if (IsObstacle(uid) && uid.AsSpan(4, 2) is "01" or "07" or "13")
+            return 1.8;
 
         return IsAirDoubleNote(uid) ? AirDoubleNoteScale : 1.0;
     }
