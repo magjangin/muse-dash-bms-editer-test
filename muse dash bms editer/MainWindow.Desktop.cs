@@ -342,6 +342,10 @@ public partial class MainWindow
                     await ConfirmWindow.ShowMessageAsync(this, $"키음을 추가하지 못했습니다.\n\n{vm.LastErrorMessage}", "키음 추가 실패");
             }
         }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[OnWindowDrop] {ex}");
+        }
         finally
         {
             _isHandlingDrop = false;
@@ -366,6 +370,10 @@ public partial class MainWindow
             {
                 await ConfirmWindow.ShowMessageAsync(this, $"다시 열지 못했습니다.\n\n{vm.LastErrorMessage}", "열기 실패");
             }
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[OnWindowActivated] {ex}");
         }
         finally
         {
@@ -401,34 +409,41 @@ public partial class MainWindow
         if (DataContext is not MainWindowViewModel vm)
             return;
 
-        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        try
         {
-            Title = "키음 표를 가져올 뮤즈 대시 차트 선택",
-            AllowMultiple = false,
-            FileTypeFilter = new[]
+            var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
             {
-                new FilePickerFileType("BMS 차트 파일") { Patterns = new[] { "*.bms", "*.bme", "*.bml" } },
-            },
-        });
+                Title = "키음 표를 가져올 뮤즈 대시 차트 선택",
+                AllowMultiple = false,
+                FileTypeFilter = new[]
+                {
+                    new FilePickerFileType("BMS 차트 파일") { Patterns = new[] { "*.bms", "*.bme", "*.bml" } },
+                },
+            });
 
-        var path = files.FirstOrDefault()?.TryGetLocalPath();
-        if (path is null)
-            return;
+            var path = files.FirstOrDefault()?.TryGetLocalPath();
+            if (path is null)
+                return;
 
-        // 표를 통째로 갈아끼우므로 같은 번호의 노트가 다른 소리를 가리키게 될 수 있다.
-        if (vm.Chart.Notes.Count > 0
-            && !await ConfirmWindow.ShowAsync(this, "지금 키음 표를 통째로 바꿉니다. 노트의 소리가 달라질 수 있습니다.\n되돌리기(Ctrl+Z)로 되돌릴 수 있습니다.\n\n계속할까요?", "키음 표 가져오기"))
-        {
-            return;
+            // 표를 통째로 갈아끼우므로 같은 번호의 노트가 다른 소리를 가리키게 될 수 있다.
+            if (vm.Chart.Notes.Count > 0
+                && !await ConfirmWindow.ShowAsync(this, "지금 키음 표를 통째로 바꿉니다. 노트의 소리가 달라질 수 있습니다.\n되돌리기(Ctrl+Z)로 되돌릴 수 있습니다.\n\n계속할까요?", "키음 표 가져오기"))
+            {
+                return;
+            }
+
+            var count = vm.ImportKeysoundsFrom(path);
+            await ConfirmWindow.ShowMessageAsync(
+                this,
+                count < 0
+                    ? vm.LastErrorMessage ?? "가져오지 못했습니다."
+                    : $"키음 {count}개를 가져왔습니다.\n다른 폴더에 저장한다면 씬 WAV 폴더도 같이 복사해 주십시오.",
+                "키음 표 가져오기");
         }
-
-        var count = vm.ImportKeysoundsFrom(path);
-        await ConfirmWindow.ShowMessageAsync(
-            this,
-            count < 0
-                ? vm.LastErrorMessage ?? "가져오지 못했습니다."
-                : $"키음 {count}개를 가져왔습니다.\n다른 폴더에 저장한다면 씬 WAV 폴더도 같이 복사해 주십시오.",
-            "키음 표 가져오기");
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[OnImportKeysoundsClick] {ex}");
+        }
     }
 
     private (double Ratio, double InView)? _pendingZoomAnchor;

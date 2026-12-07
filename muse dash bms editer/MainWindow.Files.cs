@@ -49,6 +49,10 @@ public partial class MainWindow
                 if (!await vm.LoadOggAsync(path))
                     await ConfirmWindow.ShowMessageAsync(this, $"OGG를 불러오지 못했습니다.\n\n{vm.LastErrorMessage}", "OGG 로드 실패");
             }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[OnLoadOggClick] {ex}");
+            }
             finally
             {
                 _isFileDialogOpen = false;
@@ -78,6 +82,10 @@ public partial class MainWindow
                     return;
 
                 vm.LoadVideo(path);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[OnLoadVideoClick] {ex}");
             }
             finally
             {
@@ -109,6 +117,10 @@ public partial class MainWindow
                     return;
 
                 await LoadFolderMediaAsync(vm, folderPath);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[OnOpenFolderClick] {ex}");
             }
             finally
             {
@@ -145,6 +157,10 @@ public partial class MainWindow
                     return;
 
                 await OpenChartPathAsync(vm, path);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[OnOpenFileClick] {ex}");
             }
             finally
             {
@@ -201,30 +217,37 @@ public partial class MainWindow
             if (!OperatingSystem.IsWindows())
                 return;
 
-            var exePath = Environment.ProcessPath;
-            if (exePath is null || Path.GetFileName(exePath).Equals("dotnet.exe", StringComparison.OrdinalIgnoreCase))
-            {
-                await ConfirmWindow.ShowMessageAsync(
-                    this, "배포된 exe 로 실행했을 때만 연결을 등록할 수 있습니다.", "연결 등록 실패");
-                return;
-            }
-
             try
             {
-                FileAssociation.Register(exePath);
-                ShellNotify.AssociationsChanged();
+                var exePath = Environment.ProcessPath;
+                if (exePath is null || Path.GetFileName(exePath).Equals("dotnet.exe", StringComparison.OrdinalIgnoreCase))
+                {
+                    await ConfirmWindow.ShowMessageAsync(
+                        this, "배포된 exe 로 실행했을 때만 연결을 등록할 수 있습니다.", "연결 등록 실패");
+                    return;
+                }
+
+                try
+                {
+                    FileAssociation.Register(exePath);
+                    ShellNotify.AssociationsChanged();
+                }
+                catch (Exception ex)
+                {
+                    await ConfirmWindow.ShowMessageAsync(this, $"등록하지 못했습니다.\n\n{ex.Message}", "연결 등록 실패");
+                    return;
+                }
+
+                await ConfirmWindow.ShowMessageAsync(
+                    this,
+                    "이제 .bms / .bme / .bml 파일을 더블클릭하면 이 에디터로 열립니다.\n\n" +
+                    "다른 프로그램으로 열린다면 파일 속성의 '연결 프로그램'에서 이 에디터를 골라 주세요.",
+                    "연결 등록 완료");
             }
             catch (Exception ex)
             {
-                await ConfirmWindow.ShowMessageAsync(this, $"등록하지 못했습니다.\n\n{ex.Message}", "연결 등록 실패");
-                return;
+                System.Diagnostics.Debug.WriteLine($"[OnRegisterFileAssociationClick] {ex}");
             }
-
-            await ConfirmWindow.ShowMessageAsync(
-                this,
-                "이제 .bms / .bme / .bml 파일을 더블클릭하면 이 에디터로 열립니다.\n\n" +
-                "다른 프로그램으로 열린다면 파일 속성의 '연결 프로그램'에서 이 에디터를 골라 주세요.",
-                "연결 등록 완료");
         }
 
         private async void OnUnregisterFileAssociationClick(object? sender, RoutedEventArgs e)
@@ -234,19 +257,26 @@ public partial class MainWindow
 
             try
             {
-                FileAssociation.Unregister();
-                ShellNotify.AssociationsChanged();
+                try
+                {
+                    FileAssociation.Unregister();
+                    ShellNotify.AssociationsChanged();
+                }
+                catch (Exception ex)
+                {
+                    await ConfirmWindow.ShowMessageAsync(this, $"연결을 해제하지 못했습니다.\n\n{ex.Message}", "연결 해제 실패");
+                    return;
+                }
+
+                await ConfirmWindow.ShowMessageAsync(
+                    this,
+                    "이 에디터에 등록된 .bms / .bme / .bml 파일 연결을 해제했습니다.",
+                    "연결 해제 완료");
             }
             catch (Exception ex)
             {
-                await ConfirmWindow.ShowMessageAsync(this, $"연결을 해제하지 못했습니다.\n\n{ex.Message}", "연결 해제 실패");
-                return;
+                System.Diagnostics.Debug.WriteLine($"[OnUnregisterFileAssociationClick] {ex}");
             }
-
-            await ConfirmWindow.ShowMessageAsync(
-                this,
-                "이 에디터에 등록된 .bms / .bme / .bml 파일 연결을 해제했습니다.",
-                "연결 해제 완료");
         }
 
         private void OnKeyboardSpeedClick(object? sender, RoutedEventArgs e)
@@ -297,6 +327,10 @@ public partial class MainWindow
 
                 await ConfirmWindow.ShowMessageAsync(this, vm.DescribeDownmixReport(report), "가져오기 완료");
             }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[OnImportKeyboardChartClick] {ex}");
+            }
             finally
             {
                 _isFileDialogOpen = false;
@@ -317,6 +351,10 @@ public partial class MainWindow
 
                 await SaveAndReportAsync(vm, path);
             }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[OnSaveFileClick] {ex}");
+            }
             finally
             {
                 _isFileDialogOpen = false;
@@ -336,6 +374,10 @@ public partial class MainWindow
                     return;
 
                 await SaveAndReportAsync(vm, path);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[OnSaveFileAsClick] {ex}");
             }
             finally
             {
@@ -450,29 +492,36 @@ public partial class MainWindow
             if (DataContext is not MainWindowViewModel vm)
                 return;
 
-            var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+            try
             {
-                Title = "키음 파일 선택",
-                AllowMultiple = true,
-                FileTypeFilter = new[]
+                var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
                 {
-                    new FilePickerFileType("키음 오디오") { Patterns = new[] { "*.wav", "*.ogg" } },
-                },
-            });
+                    Title = "키음 파일 선택",
+                    AllowMultiple = true,
+                    FileTypeFilter = new[]
+                    {
+                        new FilePickerFileType("키음 오디오") { Patterns = new[] { "*.wav", "*.ogg" } },
+                    },
+                });
 
-            var paths = files
-                .Select(f => f.TryGetLocalPath())
-                .Where(p => p is not null)
-                .Select(p => p!)
-                .ToArray();
+                var paths = files
+                    .Select(f => f.TryGetLocalPath())
+                    .Where(p => p is not null)
+                    .Select(p => p!)
+                    .ToArray();
 
-            if (paths.Length == 0)
-                return;
+                if (paths.Length == 0)
+                    return;
 
-            // 예전에는 실패해도 아무 표시가 없어서, 키음이 한도를 넘으면 조용히 아무 일도 안 났다.
-            vm.AddWavs(paths);
-            if (vm.LastErrorMessage is not null)
-                await ConfirmWindow.ShowMessageAsync(this, $"키음을 추가하지 못했습니다.\n\n{vm.LastErrorMessage}", "키음 추가 실패");
+                // 예전에는 실패해도 아무 표시가 없어서, 키음이 한도를 넘으면 조용히 아무 일도 안 났다.
+                vm.AddWavs(paths);
+                if (vm.LastErrorMessage is not null)
+                    await ConfirmWindow.ShowMessageAsync(this, $"키음을 추가하지 못했습니다.\n\n{vm.LastErrorMessage}", "키음 추가 실패");
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[OnAddWavClick] {ex}");
+            }
         }
 
         // 목록을 마우스로 골랐으면 키 입력을 격자로 돌려준다.
