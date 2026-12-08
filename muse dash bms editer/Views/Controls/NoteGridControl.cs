@@ -438,7 +438,7 @@ public sealed class NoteGridControl : TimelineControlBase
             BossMarker.Start => ("시작", BossStartBrush),
             BossMarker.SwitchTo2 => ("1→2", BossSwitchBrush),
             BossMarker.SwitchTo1 => ("2→1", BossSwitchBrush),
-            BossMarker.Sandbag => ("샌드백", BossSandbagBrush),
+            BossMarker.Sandbag or BossMarker.SandbagExit => ("샌드백", BossSandbagBrush),
             _ => ("끝", BossEndBrush),
         };
 
@@ -456,6 +456,46 @@ public sealed class NoteGridControl : TimelineControlBase
 
         context.DrawRectangle(brush, BossMarkerPen, rect, 3, 3);
         context.DrawText(text, new Point(left + padX, top + 0.5));
+
+        if (marker == BossMarker.SandbagExit)
+            DrawBossExitArrow(context, center, width, laneThickness, rect.Bottom);
+    }
+
+    // 연타 후 자동 퇴장하는 보스 샌드백(xx0114)은 "샌드백" 이름표 아래에 오른쪽을 가리키는 빨간 화살표를 붙여 구분한다.
+    private const double BossExitArrowWidth = 13.0;
+    private const double BossExitArrowHeight = 10.0;
+    private StreamGeometry? _bossExitArrow;
+
+    private void DrawBossExitArrow(DrawingContext context, Point center, double width, double laneThickness, double tagBottom)
+    {
+        var arrowLeft = IsHorizontalView
+            ? center.X + (width / 2) + BossMarkerGap
+            : Math.Min(center.X + (width / 2) + BossMarkerGap, center.X + (laneThickness / 2) - BossExitArrowWidth - 1);
+        var arrowTop = tagBottom + 2;
+
+        using (context.PushTransform(Matrix.CreateTranslation(arrowLeft, arrowTop)))
+            context.DrawGeometry(BossExitBrush, BossMarkerPen, _bossExitArrow ??= CreateBossExitArrow());
+    }
+
+    private static StreamGeometry CreateBossExitArrow()
+    {
+        const double w = BossExitArrowWidth;
+        const double h = BossExitArrowHeight;
+        const double midY = h / 2.0;
+        const double shaftHalf = h * 0.22;
+        const double headStartX = w * 0.48;
+
+        var geometry = new StreamGeometry();
+        using var ctx = geometry.Open();
+        ctx.BeginFigure(new Point(0, midY - shaftHalf), true);
+        ctx.LineTo(new Point(headStartX, midY - shaftHalf));
+        ctx.LineTo(new Point(headStartX, 0));
+        ctx.LineTo(new Point(w, midY));
+        ctx.LineTo(new Point(headStartX, h));
+        ctx.LineTo(new Point(headStartX, midY + shaftHalf));
+        ctx.LineTo(new Point(0, midY + shaftHalf));
+        ctx.EndFigure(true);
+        return geometry;
     }
 
     // 이름표 왼쪽 끝을 보스 그림 오른쪽 끝에서 이만큼 띄워 배치한다.
