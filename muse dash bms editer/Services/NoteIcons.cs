@@ -30,6 +30,7 @@ public enum BossMarker
     SwitchTo2,
     SwitchTo1,
     Sandbag,
+    SandbagExit,
 }
 
 // 격자에 그릴 노트 그림 한 장. 그림은 이미 그림자와 빈 여백을 걷어낸 상태다.
@@ -167,7 +168,8 @@ public sealed class NoteIconCatalog : IDisposable
                 "06" or "08" => BossMarker.End,
                 "09" => BossMarker.SwitchTo2,
                 "10" => BossMarker.SwitchTo1,
-                "13" or "14" => BossMarker.Sandbag,
+                "13" => BossMarker.Sandbag,
+                "14" => BossMarker.SandbagExit,
                 _ => BossMarker.None,
             };
         }
@@ -181,7 +183,8 @@ public sealed class NoteIconCatalog : IDisposable
             "08" or "10" => BossMarker.End,
             "11" => BossMarker.SwitchTo2,
             "12" => BossMarker.SwitchTo1,
-            "13" or "14" => BossMarker.Sandbag,
+            "13" => BossMarker.Sandbag,
+            "14" => BossMarker.SandbagExit,
             _ => BossMarker.None,
         };
     }
