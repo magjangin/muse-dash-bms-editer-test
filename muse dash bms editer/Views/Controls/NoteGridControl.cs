@@ -461,9 +461,10 @@ public sealed class NoteGridControl : TimelineControlBase
             DrawBossExitArrow(context, center, width, laneThickness, rect.Bottom);
     }
 
-    // 연타 후 자동 퇴장하는 보스 샌드백(xx0114)은 "샌드백" 이름표 아래에 오른쪽을 가리키는 빨간 화살표를 붙여 구분한다.
-    private const double BossExitArrowWidth = 13.0;
-    private const double BossExitArrowHeight = 10.0;
+    // 연타 후 자동 퇴장하는 보스 샌드백(xx0114)은 "샌드백" 이름표 아래에 오른쪽을 가리키는 금색 화살표를 붙여 구분한다.
+    private const double BossExitArrowWidth = 16.0;
+    private const double BossExitArrowHeight = 12.0;
+    private static readonly IBrush BossExitArrowBrush = new ImmutableSolidColorBrush(Color.FromRgb(255, 215, 0));
     private StreamGeometry? _bossExitArrow;
 
     private void DrawBossExitArrow(DrawingContext context, Point center, double width, double laneThickness, double tagBottom)
@@ -474,7 +475,7 @@ public sealed class NoteGridControl : TimelineControlBase
         var arrowTop = tagBottom + 2;
 
         using (context.PushTransform(Matrix.CreateTranslation(arrowLeft, arrowTop)))
-            context.DrawGeometry(BossExitBrush, BossMarkerPen, _bossExitArrow ??= CreateBossExitArrow());
+            context.DrawGeometry(BossExitArrowBrush, BossMarkerPen, _bossExitArrow ??= CreateBossExitArrow());
     }
 
     private static StreamGeometry CreateBossExitArrow()
