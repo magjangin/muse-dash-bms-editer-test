@@ -27,7 +27,7 @@
 * **Unity 버전 & 런타임 백엔드**: Unity 2021+ 기반, **Il2Cpp 백엔드**
 * **차트 포맷**: `.bms` (BMS 2채널 지상 `13` / 공중 `14` 변형 포맷)
 * **런타임 아키텍처**: 
-  - 에디터 본체: .NET 10.0, Avalonia UI 12.0.5, SkiaSharp 기반 독립 데스크톱 애플리케이션 (Windows x64)
+  - 에디터 본체: .NET 10.0, Avalonia UI 12.2.1, SkiaSharp 기반 독립 데스크톱 애플리케이션 (Windows x64)
   - 인게임 연동: BMS 차트 및 BGM/BGA 주입 방식 (MelonLoader 모드 기반 로딩 대상)
 
 ---
