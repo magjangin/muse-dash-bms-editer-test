@@ -310,7 +310,7 @@ public sealed class NoteIconTests
             using var target = new RenderTargetBitmap(size, new Vector(96, 96));
             using (var context = target.CreateDrawingContext())
                 context.DrawRectangle(new SolidColorBrush(color), null, new Rect(0, 0, 40, 30));
-            target.Save(Path.Combine(folder, uid + ".png"));
+            target.Save(Path.Combine(folder, uid + ".png"), new PngBitmapEncoderOptions());
         }
 
         return folder;
