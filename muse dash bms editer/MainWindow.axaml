@@ -58,6 +58,8 @@
             </MenuItem>
             <MenuItem Header="미디어 (M)">
                 <MenuItem Header="OGG 열기..." Click="OnLoadOggClick" />
+                <MenuItem Header="OGG 다시 불러오기" Click="OnReloadOggClick" IsEnabled="{Binding HasOggLoaded}" InputGesture="Ctrl+Shift+R" />
+                <Separator />
                 <MenuItem Header="비디오 열기..." Click="OnLoadVideoClick" />
                 <MenuItem Header="비디오 제거" Click="OnClearVideoClick" />
             </MenuItem>
@@ -79,6 +81,7 @@
                 <Button Content="🎛️" Click="OnShowControlPanelClick" ToolTip.Tip="컨트롤 패널 (레인/키음별 일괄 선택 · 포커스 · 미리듣기 · 일괄 교체)" />
                 <Separator />
                 <Button Content="OGG 열기" Click="OnLoadOggClick" />
+                <Button Content="OGG 재로드" Click="OnReloadOggClick" IsEnabled="{Binding HasOggLoaded}" ToolTip.Tip="현재 OGG 음원을 다시 불러와 파형과 BPM을 갱신합니다 (Ctrl+Shift+R)" />
                 <Button Content="비디오 열기" Click="OnLoadVideoClick" />
                 <Button Content="폴더 열기" Click="OnOpenFolderClick" />
             </StackPanel>

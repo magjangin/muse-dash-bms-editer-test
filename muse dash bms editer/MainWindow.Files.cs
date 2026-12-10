@@ -59,6 +59,22 @@ public partial class MainWindow
             }
         }
 
+        private async void OnReloadOggClick(object? sender, RoutedEventArgs e)
+        {
+            if (_isFileDialogOpen || DataContext is not MainWindowViewModel vm || !vm.HasOggLoaded)
+                return;
+
+            try
+            {
+                if (!await vm.ReloadOggAsync(preserveCursor: true))
+                    await ConfirmWindow.ShowMessageAsync(this, $"OGG를 다시 불러오지 못했습니다.\n\n{vm.LastErrorMessage}", "OGG 재로드 실패");
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[OnReloadOggClick] {ex}");
+            }
+        }
+
         private async void OnLoadVideoClick(object? sender, RoutedEventArgs e)
         {
             if (_isFileDialogOpen || DataContext is not MainWindowViewModel vm)
