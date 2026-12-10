@@ -99,5 +99,5 @@ internal sealed class GridSnapshot
         return Color.FromArgb(_pixels[index + 3], _pixels[index + 2], _pixels[index + 1], _pixels[index]);
     }
 
-    public void Save(string path) => _bitmap.Save(path);
+    public void Save(string path) => _bitmap.Save(path, new PngBitmapEncoderOptions());
 }
