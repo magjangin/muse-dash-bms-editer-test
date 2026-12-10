@@ -50,6 +50,8 @@ public partial class MainWindow : Window
                 }
 
                 VideoPreview.Dispose();
+                if (!ReferenceEquals(DataContext, _initialVm))
+                    _initialVm.Dispose();
                 (DataContext as IDisposable)?.Dispose();
             };
             EditorSurface.PointerCaptureLost += OnEditorSurfacePointerCaptureLost;

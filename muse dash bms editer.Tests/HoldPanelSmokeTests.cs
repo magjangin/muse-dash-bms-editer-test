@@ -93,7 +93,8 @@ public sealed class HoldPanelSmokeTests : IDisposable
         // 눈으로 확인할 그림을 남긴다. %TEMP%\bms-editer-tests\muse-dash-holds\panel.png
         Avalonia.Threading.Dispatcher.UIThread.RunJobs();
         window.CaptureRenderedFrame()?.Save(
-            Path.Combine(HoldTestSupport.ArtifactDirectory("muse-dash-holds"), "panel.png"));
+            Path.Combine(HoldTestSupport.ArtifactDirectory("muse-dash-holds"), "panel.png"),
+            new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
 
         window.Close();
     });

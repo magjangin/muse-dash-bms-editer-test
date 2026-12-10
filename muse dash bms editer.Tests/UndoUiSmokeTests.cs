@@ -102,7 +102,8 @@ public sealed class UndoUiSmokeTests : IDisposable
         Assert.True(redo.IsEffectivelyEnabled);
 
         window.CaptureRenderedFrame()?.Save(
-            Path.Combine(HoldTestSupport.ArtifactDirectory("muse-dash-holds"), "undo.png"));
+            Path.Combine(HoldTestSupport.ArtifactDirectory("muse-dash-holds"), "undo.png"),
+            new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
 
         window.Close();
     });
