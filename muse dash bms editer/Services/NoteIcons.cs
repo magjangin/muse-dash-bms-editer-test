@@ -73,6 +73,9 @@ public sealed class NoteIconCatalog : IDisposable
     // 지금은 눈으로 보고 정한 값이다.
     private static readonly Dictionary<string, double> ScaleByKind = new()
     {
+        // 0112 는 가로로 넓고 낮아서 30px 에서 작아 보였다.
+        ["0112"] = 38.0 / 30.0,
+
         // 0106 은 구슬 오른쪽에 길게 꼬리 선이 달려 있어서, 폭에 맞추면 구슬이 18px 로 줄어든다.
         ["0106"] = 1.7,
 
