@@ -511,6 +511,7 @@ public sealed class NoteGridControl : TimelineControlBase
     private static readonly IBrush BossSwitchBrush = new ImmutableSolidColorBrush(Color.FromRgb(45, 175, 185));
     private static readonly IBrush BossSandbagBrush = new ImmutableSolidColorBrush(Color.FromRgb(235, 75, 160));
     private static readonly RenderOptions IconRenderOptions = new() { BitmapInterpolationMode = BitmapInterpolationMode.HighQuality };
+    private static readonly Typeface BadgeTypeface = new(LaneHeaderTypeface.FontFamily, FontStyle.Normal, FontWeight.Bold);
     private readonly Dictionary<string, FormattedText> _bossMarkerTextCache = new();
 
     private FormattedText GetOrCreateBossMarkerText(string label)
@@ -518,7 +519,7 @@ public sealed class NoteGridControl : TimelineControlBase
         if (!_bossMarkerTextCache.TryGetValue(label, out var text))
         {
             text = new FormattedText(label, System.Globalization.CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
-                new Typeface(LaneHeaderTypeface.FontFamily, FontStyle.Normal, FontWeight.Bold), 10.0, Brushes.White);
+                BadgeTypeface, 10.0, Brushes.White);
             _bossMarkerTextCache[label] = text;
         }
 
@@ -540,7 +541,7 @@ public sealed class NoteGridControl : TimelineControlBase
             clamped.ToString(System.Globalization.CultureInfo.InvariantCulture),
             System.Globalization.CultureInfo.CurrentCulture,
             FlowDirection.LeftToRight,
-            new Typeface(LaneHeaderTypeface.FontFamily, FontStyle.Normal, FontWeight.Bold),
+            BadgeTypeface,
             10.0,
             Brushes.White);
 

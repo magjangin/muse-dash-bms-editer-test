@@ -115,6 +115,8 @@ public static partial class BmsParser
         var chart = new BmsChart { NewLine = newLine };
         var parsedBpm = 120.0;
         var wavItems = new List<BmsWavItem>();
+        var internedCodes = new Dictionary<string, string>(StringComparer.Ordinal);
+        var internLookup = internedCodes.GetAlternateLookup<ReadOnlySpan<char>>();
         mediaPathIndex ??= new Lazy<Dictionary<string, string>>(() => BuildFileNameIndex(directory));
 
         var maxMeasure = 0;
@@ -338,7 +340,7 @@ public static partial class BmsParser
                 // 빈 데이터("00", "000") 건너뛰기
                 if (!slot.ContainsAnyExcept('0')) continue;
 
-                var code = new string(slot).ToUpperInvariant();
+                var code = InternUpperCode(slot, internLookup);
                 var position = (double)index / totalChunks;
                 chart.Notes.Add(new BmsNote
                 {
@@ -460,10 +462,16 @@ public static partial class BmsParser
         // 03: 16진수 두 자리를 그대로 BPM 으로 쓴다. 정수만 되고 255가 한계다.
         if (string.Equals(channel, "03", StringComparison.OrdinalIgnoreCase))
         {
-            foreach (var (position, code) in EnumerateSlots(data))
+            var span = data.AsSpan();
+            var count = span.Length / 2;
+            for (var i = 0; i < count; i++)
             {
-                if (int.TryParse(code, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var bpm) && bpm > 0)
-                    chart.BpmChanges.Add(new BpmChange(measure, position, bpm));
+                var slot = span.Slice(i * 2, 2);
+                if (slot[0] == '0' && slot[1] == '0')
+                    continue;
+
+                if (int.TryParse(slot, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var bpm) && bpm > 0)
+                    chart.BpmChanges.Add(new BpmChange(measure, (double)i / count, bpm));
             }
             return;
         }
@@ -471,29 +479,34 @@ public static partial class BmsParser
         // 08: base-36 번호로 #BPMxx 표를 가리킨다. 소수점도 되고 255도 넘는다.
         if (string.Equals(channel, "08", StringComparison.OrdinalIgnoreCase))
         {
-            foreach (var (position, code) in EnumerateSlots(data))
+            var span = data.AsSpan();
+            var count = span.Length / 2;
+            var bpmLookup = chart.BpmTable.GetAlternateLookup<ReadOnlySpan<char>>();
+            for (var i = 0; i < count; i++)
             {
-                if (chart.BpmTable.TryGetValue(code, out var bpm) && bpm > 0)
-                    chart.BpmChanges.Add(new BpmChange(measure, position, bpm));
+                var slot = span.Slice(i * 2, 2);
+                if (slot[0] == '0' && slot[1] == '0')
+                    continue;
+
+                if (bpmLookup.TryGetValue(slot, out var bpm) && bpm > 0)
+                    chart.BpmChanges.Add(new BpmChange(measure, (double)i / count, bpm));
             }
         }
     }
 
-    // 데이터 줄을 두 자리씩 끊어 "마디 안 위치 + 코드"로 내놓는다. 빈 칸("00")은 할당 없이 건너뛴다.
-    private static IEnumerable<(double Position, string Code)> EnumerateSlots(string data)
+    // 같은 키음 코드("01", "0A" 등)가 수백~수천 번 반복되므로, 파일당 한 번만 대문자 문자열을 만든다.
+    private static string InternUpperCode(
+        ReadOnlySpan<char> slot,
+        Dictionary<string, string>.AlternateLookup<ReadOnlySpan<char>> internLookup)
     {
-        var count = data.Length / 2;
-        if (count == 0)
-            yield break;
+        Span<char> upper = slot.Length <= 8 ? stackalloc char[slot.Length] : new char[slot.Length];
+        slot.ToUpperInvariant(upper);
+        if (internLookup.TryGetValue(upper, out var existing))
+            return existing;
 
-        for (var i = 0; i < count; i++)
-        {
-            var offset = i * 2;
-            if (data[offset] == '0' && data[offset + 1] == '0')
-                continue;
-
-            yield return ((double)i / count, data.Substring(offset, 2).ToUpperInvariant());
-        }
+        var created = new string(upper);
+        internLookup[upper] = created;
+        return created;
     }
 
     internal static int DetermineChunkSize(string dataStr, bool has3DigitWav, Dictionary<string, string> wavTable)
