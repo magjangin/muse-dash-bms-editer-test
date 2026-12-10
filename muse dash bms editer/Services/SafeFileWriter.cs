@@ -68,7 +68,7 @@ public static class SafeFileWriter
                 if (name.Length != prefix.Length + 32 + ".tmp".Length
                     || !name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
                     || !name.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase)
-                    || !IsHex(name.Substring(prefix.Length, 32)))
+                    || !IsHex(name.AsSpan(prefix.Length, 32)))
                     continue;
 
                 try
@@ -94,7 +94,7 @@ public static class SafeFileWriter
         return removed;
     }
 
-    private static bool IsHex(string text)
+    private static bool IsHex(ReadOnlySpan<char> text)
     {
         foreach (var c in text)
         {
