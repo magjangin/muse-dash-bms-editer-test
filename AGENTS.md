@@ -98,7 +98,8 @@ docs/                           # 설계 원리, 게임별 가이드, 사양, �
 
 ## 7. 검증 현황 & 문서 점검 체크리스트
 
-* **현재 버전**: v0.2.4 (`.csproj` 의 `Version`). **테스트 554개 전부 통과** (2026-12-01, `dotnet test "muse dash bms editer.slnx" --configuration Release`). Release 빌드 경고 0개.
+* **현재 버전**: v0.2.10 (`.csproj` 의 `Version`). **테스트 581개 전부 통과** (2026-12-10, Avalonia 12.2.1, `dotnet test`). 빌드 경고 0개.
+  v0.2.6(`32150e2`)에서 0306 배율을 넣다가 `ScaleByKind["0112"]`(38/30)가 같이 지워져 `NoteIconTests.가로로_넓은_0112와_꼬리_달린_0106만_키운다`가 계속 실패했었다. 2026-12-10에 복구했다(포크 `muse dash 2 bms editer`와 `docs/plans/note_circle_icon.md`에는 남아 있었다).
   일부 "실제 차트" 테스트는 개발 PC 의 게임 폴더를 읽고, 없으면 통과로 끝납니다.
 * **문서를 고칠 때 같이 볼 곳**: 새 서비스/뷰모델을 추가하면 [`docs/architecture/code_explanation.md`](docs/architecture/code_explanation.md) 의 표와 테스트 묶음 표,
   버전·테스트 수가 바뀌면 `docs/issues/known_issues.md` 머리말과 이 절을 함께 갱신하십시오 (이전에 224개로 굳어 있던 적이 있습니다).
