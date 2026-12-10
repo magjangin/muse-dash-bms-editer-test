@@ -42,9 +42,18 @@ public partial class MainWindow
 
         Activated += OnWindowActivated;
         App.ExternalOpenRequested += OnExternalOpenRequested;
-        Closed += (_, _) => App.ExternalOpenRequested -= OnExternalOpenRequested;
+        Closed += OnDesktopServicesClosed;
 
         RepairFileAssociationInBackground();
+    }
+
+    private void OnDesktopServicesClosed(object? sender, EventArgs e)
+    {
+        Activated -= OnWindowActivated;
+        App.ExternalOpenRequested -= OnExternalOpenRequested;
+        RemoveHandler(DragDrop.DragOverEvent, OnWindowDragOver);
+        RemoveHandler(DragDrop.DropEvent, OnWindowDrop);
+        Closed -= OnDesktopServicesClosed;
     }
 
     // 업데이트로 exe 경로가 바뀌어 끊긴 탐색기 연결을 조용히 되살린다(FileAssociation.RepairIfStale).
@@ -79,21 +88,28 @@ public partial class MainWindow
     {
         Dispatcher.UIThread.Post(async () =>
         {
-            if (WindowState == WindowState.Minimized)
-                WindowState = WindowState.Normal;
-
-            Activate();
-
-            if (!IsChartPath(filePath))
-                return;
-
-            if (!_startupCompleted || _isHandlingExternalOpen)
+            try
             {
-                _deferredExternalOpen = filePath;
-                return;
-            }
+                if (WindowState == WindowState.Minimized)
+                    WindowState = WindowState.Normal;
 
-            await HandleExternalOpenAsync(filePath!);
+                Activate();
+
+                if (!IsChartPath(filePath))
+                    return;
+
+                if (!_startupCompleted || _isHandlingExternalOpen)
+                {
+                    _deferredExternalOpen = filePath;
+                    return;
+                }
+
+                await HandleExternalOpenAsync(filePath!);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"외부 파일 열기 처리 실패: {ex.Message}");
+            }
         });
     }
 
