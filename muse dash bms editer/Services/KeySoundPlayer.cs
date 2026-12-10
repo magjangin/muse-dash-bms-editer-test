@@ -523,7 +523,7 @@ public sealed unsafe partial class KeySoundPlayer : IDisposable
         }
         catch
         {
-            _waveOut = IntPtr.Zero;
+            CloseWaveOut();
             return false;
         }
     }
