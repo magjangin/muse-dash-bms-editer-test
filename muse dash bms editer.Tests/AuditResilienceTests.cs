@@ -318,4 +318,35 @@ public sealed class AuditResilienceTests : IDisposable
         Assert.Equal(155.5, result.Chart.BpmChanges[1].Bpm);
         Assert.Equal(0.0, result.Chart.BpmChanges[1].Position);
     }
+
+    [Fact]
+    public void SafeFileWriter_CleanStaleTempFiles_RemovesOnlyExpiredHexTemps()
+    {
+        var chartPath = Path.Combine(_tempDir, "song.bms");
+        var staleHex = Path.Combine(_tempDir, $"song.bms.{new string('a', 32)}.tmp");
+        var nonHex = Path.Combine(_tempDir, $"song.bms.{new string('z', 32)}.tmp");
+        File.WriteAllText(staleHex, "stale");
+        File.WriteAllText(nonHex, "keep");
+        File.SetLastWriteTimeUtc(staleHex, DateTime.UtcNow.AddHours(-2));
+        File.SetLastWriteTimeUtc(nonHex, DateTime.UtcNow.AddHours(-2));
+
+        var removed = SafeFileWriter.CleanStaleTempFiles(chartPath);
+        Assert.Equal(1, removed);
+        Assert.False(File.Exists(staleHex));
+        Assert.True(File.Exists(nonHex));
+    }
+
+    [Fact]
+    public void VideoPreviewControl_SanitizesNonFiniteSecondsAndDisposesCleanly()
+    {
+        HoldTestSupport.RunOnUiThread(() =>
+        {
+            using var control = new bms_editer.Views.Controls.VideoPreviewControl();
+            control.PlayFrom(double.NaN);
+            control.SyncTo(double.PositiveInfinity);
+            control.PauseAt(double.NegativeInfinity);
+            control.SetPlaybackRate(double.NaN);
+            control.Dispose();
+        });
+    }
 }
