@@ -40,13 +40,14 @@ public sealed partial class MainWindowViewModel
     //
     // 예전에는 catch 가 _audioPlayer(= 기존 플레이어)를 Dispose 하고 파형·길이를 0/null 로
     // 밀어버렸다. 새로 고른 파일이 깨졌을 뿐인데 멀쩡하던 파형과 재생이 같이 사라졌다.
-    public async Task<bool> LoadOggAsync(string filePath)
+    public async Task<bool> LoadOggAsync(string filePath, bool preserveCursor = false)
     {
         OggWaveform waveform;
         OggAudioPlayer audioPlayer;
         (double Ibmsc, double Precise) autoBpm;
         AudioAttack[] attacks;
         var generation = ++_oggLoadGeneration;
+        var loadedStamp = FileStampOf(filePath);
 
         IsLoadingOgg = true;
         try
@@ -96,7 +97,10 @@ public sealed partial class MainWindowViewModel
             return false;
         }
 
-        StopPlayback(resetCursor: true);
+        var prevPosition = PlaybackPositionSeconds;
+        var wasCursorVisible = IsPlaybackCursorVisible;
+
+        StopPlayback(resetCursor: !preserveCursor);
         _audioPlayer?.Dispose();
         _audioPlayer = audioPlayer;
         OggDurationSeconds = waveform.DurationSeconds;
@@ -104,10 +108,32 @@ public sealed partial class MainWindowViewModel
         OggOnsets = waveform.Onsets;
         AutoBpmText = FormatAutoBpm(autoBpm.Ibmsc, autoBpm.Precise);
         SetAudioAttacks(attacks);
+        OggFilePath = filePath;
         OggFileName = Path.GetFileName(filePath);
+        RecordOggFileStamp(loadedStamp ?? FileStampOf(filePath));
+
+        if (preserveCursor)
+        {
+            PlaybackPositionSeconds = Math.Clamp(prevPosition, 0, OggDurationSeconds);
+            IsPlaybackCursorVisible = wasCursorVisible;
+        }
+
         UpdateMeasureCountFromAudio();
         LastErrorMessage = null;
         return true;
+    }
+
+    // 현재 열려 있는 OGG 음원을 다시 불러와 파형·BPM·재생 버퍼를 갱신한다.
+    // 기본으로 현재 재생 커서 위치를 보존해 작업 흐름이 끊기지 않게 한다.
+    public Task<bool> ReloadOggAsync(bool preserveCursor = true)
+    {
+        if (string.IsNullOrWhiteSpace(OggFilePath))
+        {
+            LastErrorMessage = "다시 불러올 OGG 파일이 없습니다.";
+            return Task.FromResult(false);
+        }
+
+        return LoadOggAsync(OggFilePath, preserveCursor);
     }
 
     public void LoadVideo(string filePath)
@@ -126,7 +152,9 @@ public sealed partial class MainWindowViewModel
         StopPlayback(resetCursor: true);
         _audioPlayer?.Dispose();
         _audioPlayer = null;
+        OggFilePath = null;
         OggFileName = null;
+        ClearOggFileStamp();
         OggPeaks = null;
         OggOnsets = null;
         AutoBpmText = AutoBpmNoAudioText;

@@ -182,6 +182,8 @@ public sealed partial class MainWindowViewModel
 
     private FileStamp? _fileStamp;
     private FileStamp? _externalChangeNotified;
+    private FileStamp? _oggFileStamp;
+    private FileStamp? _oggExternalChangeNotified;
 
     private static FileStamp? FileStampOf(string? path)
     {
@@ -213,6 +215,38 @@ public sealed partial class MainWindowViewModel
             return false;
 
         _externalChangeNotified = current;
+        return true;
+    }
+
+    // ── 밖에서 고친 OGG 음원 ────────────────────────────────────────────────
+    //
+    // Adobe Audition·Audacity·ffmpeg 등으로 앞부분 무음을 다듬거나 음량을 조정한 뒤
+    // 에디터로 돌아오면 파형·BPM 분석·재생 버퍼가 옛 음원에 머물러 있다.
+    // BMS 와 같은 FileStamp 방식으로 변경을 감지해 한 번만 재로드를 묻는다.
+    private void RecordOggFileStamp(FileStamp? stamp)
+    {
+        _oggFileStamp = stamp;
+        _oggExternalChangeNotified = stamp;
+    }
+
+    private void ClearOggFileStamp()
+    {
+        _oggFileStamp = null;
+        _oggExternalChangeNotified = null;
+    }
+
+    public bool HasExternalOggChange() =>
+        _oggFileStamp is { } known && FileStampOf(OggFilePath) is { } current && current != known;
+
+    public bool ShouldNotifyExternalOggChange()
+    {
+        if (_oggFileStamp is not { } known || FileStampOf(OggFilePath) is not { } current || current == known)
+            return false;
+
+        if (current == _oggExternalChangeNotified)
+            return false;
+
+        _oggExternalChangeNotified = current;
         return true;
     }
 

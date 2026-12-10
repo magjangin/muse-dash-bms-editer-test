@@ -101,6 +101,10 @@ public partial class MainWindow
                     OnSaveFileClick(this, new RoutedEventArgs());
                     e.Handled = true;
                     break;
+                case Key.R when e.KeyModifiers.HasFlag(KeyModifiers.Shift):
+                    OnReloadOggClick(this, new RoutedEventArgs());
+                    e.Handled = true;
+                    break;
                 case Key.O:
                     OnOpenFileClick(this, new RoutedEventArgs());
                     e.Handled = true;

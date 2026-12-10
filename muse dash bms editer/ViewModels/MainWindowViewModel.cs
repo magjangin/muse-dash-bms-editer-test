@@ -41,6 +41,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
     // OGG 로딩 및 재생 상태
     [ObservableProperty] private string? _oggFileName;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasOggLoaded))]
+    private string? _oggFilePath;
+    public bool HasOggLoaded => !string.IsNullOrWhiteSpace(OggFilePath);
     [ObservableProperty] private IReadOnlyList<float>? _oggPeaks;
     [ObservableProperty] private IReadOnlyList<float>? _oggOnsets;
     [ObservableProperty] private double _oggDurationSeconds;

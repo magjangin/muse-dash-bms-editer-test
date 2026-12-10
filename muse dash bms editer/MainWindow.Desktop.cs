@@ -352,23 +352,46 @@ public partial class MainWindow
         }
     }
 
-    // 다른 프로그램에서 돌아왔을 때 차트가 밖에서 바뀌었으면 알린다.
+    // 다른 프로그램에서 돌아왔을 때 차트나 OGG 음원이 밖에서 바뀌었으면 알린다.
     private async void OnWindowActivated(object? sender, EventArgs e)
     {
         if (!_startupCompleted || _isClosingDialogOpen || _isFileDialogOpen || _isCheckingExternalChange
-            || DataContext is not MainWindowViewModel vm || !vm.ShouldNotifyExternalChange())
+            || DataContext is not MainWindowViewModel vm)
+        {
+            return;
+        }
+
+        var bmsChanged = vm.ShouldNotifyExternalChange();
+        var oggChanged = vm.ShouldNotifyExternalOggChange();
+        if (!bmsChanged && !oggChanged)
             return;
 
         _isCheckingExternalChange = true;
         try
         {
-            var name = Path.GetFileName(vm.CurrentFilePath);
-            var warning = vm.IsDirty ? "\n\n다시 열면 에디터에서 고친 내용은 사라집니다." : "";
-
-            if (await ConfirmWindow.ShowAsync(this, $"'{name}' 이(가) 다른 프로그램에서 바뀌었습니다.\n다시 열까요?{warning}", "파일이 바뀜")
-                && vm.CurrentFilePath is { } path && !vm.LoadBms(path))
+            if (bmsChanged && vm.CurrentFilePath is { } bmsPath)
             {
-                await ConfirmWindow.ShowMessageAsync(this, $"다시 열지 못했습니다.\n\n{vm.LastErrorMessage}", "열기 실패");
+                var name = Path.GetFileName(bmsPath);
+                var warning = vm.IsDirty ? "\n\n다시 열면 에디터에서 고친 내용은 사라집니다." : "";
+
+                if (await ConfirmWindow.ShowAsync(this, $"'{name}' 이(가) 다른 프로그램에서 바뀌었습니다.\n다시 열까요?{warning}", "파일이 바뀜")
+                    && !vm.LoadBms(bmsPath))
+                {
+                    await ConfirmWindow.ShowMessageAsync(this, $"다시 열지 못했습니다.\n\n{vm.LastErrorMessage}", "열기 실패");
+                }
+            }
+
+            if (oggChanged && vm.OggFilePath is { } oggPath)
+            {
+                var oggName = Path.GetFileName(oggPath);
+                if (await ConfirmWindow.ShowAsync(
+                    this,
+                    $"'{oggName}' 음원이 다른 프로그램에서 바뀌었습니다.\n다시 불러올까요?\n\n파형과 자동 BPM 분석이 새 음원으로 갱신됩니다.",
+                    "음원이 바뀜")
+                    && !await vm.ReloadOggAsync(preserveCursor: true))
+                {
+                    await ConfirmWindow.ShowMessageAsync(this, $"OGG를 다시 불러오지 못했습니다.\n\n{vm.LastErrorMessage}", "OGG 재로드 실패");
+                }
             }
         }
         catch (Exception ex)
