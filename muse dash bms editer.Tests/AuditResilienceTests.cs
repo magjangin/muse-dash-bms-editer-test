@@ -265,4 +265,31 @@ public sealed class AuditResilienceTests : IDisposable
         Assert.Equal(0, replaced);
         Assert.Equal("01", orphan.WavKey);
     }
+
+    [Fact]
+    public void MainWindowViewModel_Dispose_IsIdempotentAndCleansUpResources()
+    {
+        var vm = new MainWindowViewModel
+        {
+            AutoSave = new AutoSaveStore(_tempDir),
+        };
+        vm.StartAutoSaveTimer();
+        vm.ReloadNoteIcons();
+
+        vm.Dispose();
+        vm.Dispose();
+
+        // Dispose 이후에도 자동 저장 호출이나 아이콘 재로드가 예외 없이 무시돼야 한다.
+        vm.ReloadNoteIcons();
+    }
+
+    [Fact]
+    public void NoteIconCatalog_Dispose_IsIdempotentAndReturnsNullAfterDispose()
+    {
+        var catalog = new NoteIconCatalog(_tempDir);
+        catalog.Dispose();
+        catalog.Dispose();
+
+        Assert.Empty(catalog.Build(new Dictionary<string, string> { ["01"] = "011001_normal.wav" }));
+    }
 }

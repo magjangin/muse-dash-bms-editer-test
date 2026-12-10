@@ -47,6 +47,16 @@ public sealed partial class MainWindowViewModel
         }
     }
 
+    public void StopAutoSaveTimer()
+    {
+        if (_autoSaveTimer is null)
+            return;
+
+        _autoSaveTimer.Stop();
+        _autoSaveTimer.Tick -= OnAutoSaveTick;
+        _autoSaveTimer = null;
+    }
+
     // 내용은 UI 스레드에서 만들고(문서를 읽는 동안 편집이 끼면 안 된다) 쓰기만 뒤로 넘긴다.
     public async Task AutoSaveNowAsync()
     {
