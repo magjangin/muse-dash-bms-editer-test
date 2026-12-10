@@ -466,7 +466,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         _playbackTimer.Stop();
         _playbackSpeedDebounceTimer.Stop();
         _gridSyncFlashTimer.Stop();
-        _autoSaveTimer?.Stop();
+        StopAutoSaveTimer();
         AutoSave?.Dispose();
         _audioPlayer?.Dispose();
         _keySoundPlayer.Dispose();
