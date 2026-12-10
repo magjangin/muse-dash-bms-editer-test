@@ -184,7 +184,7 @@ public sealed class VideoPreviewControl : Control, IDisposable
     {
         _isPlaying = true;
         _lastSyncedSeconds = double.NegativeInfinity;
-        _lastRequestedSeconds = Math.Max(0, seconds);
+        _lastRequestedSeconds = SanitizeSeconds(seconds);
         if (!_hasVideo || _webView is null)
             return;
 
@@ -195,7 +195,7 @@ public sealed class VideoPreviewControl : Control, IDisposable
     {
         _isPlaying = false;
         _lastSyncedSeconds = double.NegativeInfinity;
-        _lastRequestedSeconds = Math.Max(0, seconds);
+        _lastRequestedSeconds = SanitizeSeconds(seconds);
         if (!_hasVideo || _webView is null)
             return;
 
@@ -214,7 +214,7 @@ public sealed class VideoPreviewControl : Control, IDisposable
 
     public void SyncTo(double seconds)
     {
-        _lastRequestedSeconds = Math.Max(0, seconds);
+        _lastRequestedSeconds = SanitizeSeconds(seconds);
 
         if (!_hasVideo || _webView is null)
             return;
@@ -241,6 +241,7 @@ public sealed class VideoPreviewControl : Control, IDisposable
     public void Dispose()
     {
         _disposed = true;
+        _videoLoadGeneration++;
         _lastBounds = null;
         _lastIsVisible = false;
         if (_webView is not null)
@@ -445,9 +446,12 @@ public sealed class VideoPreviewControl : Control, IDisposable
         }
     }
 
+    private static double SanitizeSeconds(double seconds) =>
+        double.IsFinite(seconds) ? Math.Max(0, seconds) : 0;
+
     private static string SetTimeScript(double seconds, double tolerance, bool play, double playbackRate)
     {
-        var secondsText = seconds.ToString("0.###", CultureInfo.InvariantCulture);
+        var secondsText = SanitizeSeconds(seconds).ToString("0.###", CultureInfo.InvariantCulture);
         var toleranceText = tolerance.ToString("0.###", CultureInfo.InvariantCulture);
         var rateText = Math.Clamp(playbackRate, 0.05, 4.0).ToString("0.###", CultureInfo.InvariantCulture);
         var action = play ? "v.play().catch(()=>{});" : "v.pause();";
