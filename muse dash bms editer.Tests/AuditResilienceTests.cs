@@ -292,4 +292,30 @@ public sealed class AuditResilienceTests : IDisposable
 
         Assert.Empty(catalog.Build(new Dictionary<string, string> { ["01"] = "011001_normal.wav" }));
     }
+
+    [Fact]
+    public void BmsParser_InternsRepeatedWavKeysAndParsesLowercaseBpmSlots()
+    {
+        var path = Path.Combine(_tempDir, "intern_bpm.bms");
+        File.WriteAllText(path, """
+            #TITLE InternTest
+            #BPM 120
+            #BPM0a 155.5
+            #WAV0A 011001_normal.wav
+            #00113:0a000A00
+            #00203:00a0
+            #00308:0a00
+            """);
+
+        var result = BmsParser.Parse(path);
+        Assert.Equal(2, result.Chart.Notes.Count);
+        Assert.Same(result.Chart.Notes[0].WavKey, result.Chart.Notes[1].WavKey);
+        Assert.Equal("0A", result.Chart.Notes[0].WavKey);
+
+        Assert.Equal(2, result.Chart.BpmChanges.Count);
+        Assert.Equal(160.0, result.Chart.BpmChanges[0].Bpm);
+        Assert.Equal(0.5, result.Chart.BpmChanges[0].Position);
+        Assert.Equal(155.5, result.Chart.BpmChanges[1].Bpm);
+        Assert.Equal(0.0, result.Chart.BpmChanges[1].Position);
+    }
 }
