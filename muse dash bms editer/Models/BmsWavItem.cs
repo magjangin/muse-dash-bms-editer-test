@@ -39,6 +39,10 @@ public sealed class BmsWavItem
     // 차트가 그쪽을 가리키도록 조용히 바뀌어 버린다.
     public bool IsPathGuessed { get; set; }
 
+    // 조건 블록(#IF 등) 갈래 안에서만 정의된 키음인지. 정의 줄은 BmsChart.PreservedLines 가 갈래 자리에
+    // 들고 있으므로, 저장할 때 블록 밖 #WAV 목록에 다시 쓰지 않는다(쓰면 다른 갈래에도 정의가 생긴다).
+    public bool IsConditional { get; set; }
+
     public string FileName => _fileName ??= Path.GetFileName(FilePath);
     // 팔레트 표시용. 앞의 코드와 뒤의 _dt, 확장자를 뗀 이름(씬이 없으면 씬을 붙인다).
     public string ShortName => _shortName ??= WavSearch.DisplayName(FileName, Traits);
