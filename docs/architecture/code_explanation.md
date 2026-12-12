@@ -86,6 +86,7 @@
 | **[PreciseBpmDetector.cs](../../muse%20dash%20bms%20editer/Services/PreciseBpmDetector.cs)** | 소수점까지 재는 BPM 측정입니다. 다섯 대역 어택 곡선(`BuildOnsetCurve`, 5ms 칸)에 복소 지수 내적 크기 + 2·4배 박 가중을 씁니다. 어택 곡선은 `GridFitAdvisor` 와 같이 씁니다. |
 | **[GridFitAdvisor.cs](../../muse%20dash%20bms%20editer/Services/GridFitAdvisor.cs)** | "파형으로 맞춰도 되나 / 소리로 들어야 하나"를 고릅니다. 8마디 구간마다 어택이 16분 격자 한쪽으로 몰렸는지 보고, 25ms 이상 같은 쪽으로 밀린 구간이 3개 이상 이어지면 `Listen`. 숫자는 일부러 보여 주지 않습니다. |
 | **[KeySoundPlayer.cs](../../muse%20dash%20bms%20editer/Services/KeySoundPlayer.cs)** | 키음 믹서입니다. 미리 풀어 둔 PCM 을 자기 `waveOut` 스트림(44.1kHz 스테레오, 약 23ms 버퍼 3개, 최대 64보이스)에 더해 내보내므로 화음과 긴 키음이 끊기지 않습니다. 장치 오류 시 자동 재오픈하며, 디코딩에 실패한 파일만 Win32 `PlaySound` 로 물러납니다. 디코딩 실패(잠긴 파일·깨진 파일)는 영구히 캐시하지 않고 2초 뒤 다시 읽습니다(v0.1.8). |
+| **[AudioOutput.cs](../../muse%20dash%20bms%20editer/Services/AudioOutput.cs)** | 장치로 나가는 소리를 통째로 끄는 스위치입니다. 테스트와 자동 실행용이며 앱 화면에는 없습니다. |
 | **[StallDetector.cs](../../muse%20dash%20bms%20editer/Services/StallDetector.cs)** | 오디오 장치가 오류 없이 멈춘 것을 시간으로 알아챕니다. 키음 믹서(1초)와 배경음 재생(3초)이 같이 씁니다(v0.2.29). |
 | **[WavDecoder.cs](../../muse%20dash%20bms%20editer/Services/WavDecoder.cs)** | 키음 WAV(8/16/24/32bit PCM, IEEE Float, `WAVE_FORMAT_EXTENSIBLE`)와 OGG 를 44.1kHz 16bit 스테레오로 풀고 선형 보간으로 리샘플링합니다. |
 
