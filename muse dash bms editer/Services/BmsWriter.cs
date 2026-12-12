@@ -100,6 +100,13 @@ public static class BmsWriter
 
         var listedWavKeys = wavItems.Select(w => w.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
+        // 마디 길이(02)는 같은 마디에 두 줄이면 나중 줄이 이긴다. 갈래 안에도 있는 마디의 것은 블록과의 앞뒤를 지켜야 한다.
+        var conditionalLengths = chart.PreservedLines
+            .Where(raw => raw.BranchId > 0 && IsMeasureLengthLine(raw))
+            .Select(raw => raw.Measure)
+            .ToHashSet();
+        var contestedLengths = new List<BmsRawLine>();
+
         foreach (var raw in chart.PreservedLines)
         {
             if (!raw.IsData)
@@ -122,8 +129,11 @@ public static class BmsWriter
             }
             else
             {
-                plainLines.Add((raw.Measure, 0, raw.Text));
                 plainSourceOrders.Add(raw.Order);
+                if (conditionalLengths.Contains(raw.Measure) && IsMeasureLengthLine(raw))
+                    contestedLengths.Add(raw);
+                else
+                    plainLines.Add((raw.Measure, 0, raw.Text));
             }
         }
 
@@ -169,9 +179,11 @@ public static class BmsWriter
             }
         }
 
+        var blocks = GroupConditionalBlocks(conditionalLines, plainSourceOrders, contestedLengths).ToList();
         var dataLines = plainLines
             .Select(line => (line.Measure, Order: (double)line.Order, Lines: (IReadOnlyList<string>)new[] { line.Text }))
-            .Concat(GroupConditionalBlocks(conditionalLines, plainSourceOrders));
+            .Concat(contestedLengths.Select(raw => PlaceMeasureLength(raw, blocks)))
+            .Concat(blocks);
 
         // OrderBy 는 안정 정렬이라 순서 값이 같은 원문 줄끼리는 담은 순서가 유지된다.
         foreach (var entry in dataLines.OrderBy(d => d.Measure).ThenBy(d => d.Order))
@@ -194,17 +206,29 @@ public static class BmsWriter
     //
     // 원문에서 조건 밖 줄이 하나도 끼지 않은 연속 구간을 한 덩어리로 본다. #IF~#ENDIF 사이는
     // 전부 갈래 안의 줄이라 두 덩어리로 갈라질 수 없다. 덩어리는 첫 줄의 마디 자리에 나간다.
+    //
+    // 덩어리끼리는 원문 순서를 지킨다. 마디가 거꾸로 적힌 파일에서는 뒤 덩어리의 마디가 더 앞일 수 있는데,
+    // 그대로 정렬하면 #IF 가 짝인 #RANDOM 보다 먼저 나간다. 그럴 때는 앞 덩어리의 마디에 이어 붙인다.
+    // 앞에 있던 마디 길이 줄(contestedLengths)보다도 앞서 나가지 않는다.
     private static IEnumerable<(int Measure, double Order, IReadOnlyList<string> Lines)> GroupConditionalBlocks(
         List<(double SourceOrder, int Measure, string Text)> lines,
-        List<int> plainSourceOrders)
+        List<int> plainSourceOrders,
+        List<BmsRawLine> contestedLengths)
     {
         if (lines.Count == 0)
             yield break;
+
+        int MeasureOf((double SourceOrder, int Measure, string Text) line) => contestedLengths
+            .Where(raw => raw.Order < line.SourceOrder)
+            .Select(raw => raw.Measure)
+            .Append(line.Measure)
+            .Max();
 
         plainSourceOrders.Sort();
         var ordered = lines.OrderBy(line => line.SourceOrder).ToList();
 
         var first = ordered[0];
+        var measure = MeasureOf(first);
         var previousOrder = first.SourceOrder;
         var block = new List<string>();
 
@@ -212,8 +236,9 @@ public static class BmsWriter
         {
             if (block.Count > 0 && HasPlainLineBetween(plainSourceOrders, previousOrder, line.SourceOrder))
             {
-                yield return (first.Measure, ConditionalOrderBase + first.SourceOrder, block);
+                yield return (measure, ConditionalOrderBase + first.SourceOrder, block);
                 first = line;
+                measure = Math.Max(measure, MeasureOf(line));
                 block = new List<string>();
             }
 
@@ -221,7 +246,25 @@ public static class BmsWriter
             previousOrder = line.SourceOrder;
         }
 
-        yield return (first.Measure, ConditionalOrderBase + first.SourceOrder, block);
+        yield return (measure, ConditionalOrderBase + first.SourceOrder, block);
+    }
+
+    private static bool IsMeasureLengthLine(BmsRawLine raw)
+    {
+        var colon = raw.Text.IndexOf(':');
+        return colon >= 5 && char.IsAsciiDigit(raw.Text[1]) && raw.Text.AsSpan(colon - 2, 2).SequenceEqual("02");
+    }
+
+    // 마디 길이 줄은 제 마디 자리에 두되, 원문에서 앞에 있던 블록이 그 자리보다 뒤에 나가면 그 블록 바로 뒤에 둔다.
+    private static (int Measure, double Order, IReadOnlyList<string> Lines) PlaceMeasureLength(
+        BmsRawLine raw,
+        List<(int Measure, double Order, IReadOnlyList<string> Lines)> blocks)
+    {
+        IReadOnlyList<string> lines = [raw.Text];
+        var previous = blocks.FindLastIndex(block => block.Order < ConditionalOrderBase + raw.Order);
+        return previous >= 0 && blocks[previous].Measure >= raw.Measure
+            ? (blocks[previous].Measure, blocks[previous].Order + 0.25, lines)
+            : (raw.Measure, 0, lines);
     }
 
     // 원문에서 from 과 to 사이(양끝 제외)에 조건 밖 줄이 있었는지. sortedOrders 는 정렬돼 있어야 한다.
