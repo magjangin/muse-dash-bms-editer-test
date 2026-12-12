@@ -37,6 +37,7 @@ public static partial class BmsParser
 
         public double? Bpm { get; private set; }
         public bool Has3DigitWav { get; private set; }
+        public bool Has2DigitWav { get; private set; }
 
         // 갈래 안에 있던 #WAV 줄의 키음. 저장할 때 번호 자릿수와 상대 경로를 맞춰 다시 쓴다.
         public BmsWavItem? GetConditionalWav(int lineIndex) =>
@@ -98,6 +99,8 @@ public static partial class BmsParser
 
             if (key.Length == 3)
                 Has3DigitWav = true;
+            else
+                Has2DigitWav = true;
 
             var absoluteWavPath = ResolveMediaPath(wavFile, media, out var pathGuessed, out var fileExists);
             var item = new BmsWavItem
