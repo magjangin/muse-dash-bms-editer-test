@@ -102,17 +102,35 @@ public sealed class AppSettings
         {
             if (File.Exists(file))
             {
+                // 설정 파일은 몇 KB 다. 손상으로 부풀어 오른 파일을 통째로 메모리에 올리지 않는다.
+                if (new FileInfo(file).Length > MaxSettingsBytes)
+                {
+                    System.Diagnostics.Debug.WriteLine("설정 파일이 비정상적으로 큽니다. 기본값으로 시작합니다.");
+                    TryBackupCorruptSettings(file);
+                    return new AppSettings();
+                }
+
                 var text = File.ReadAllText(file);
                 if (string.IsNullOrWhiteSpace(text))
                     return new AppSettings().Sanitize();
 
-                return (JsonSerializer.Deserialize<AppSettings>(text, ReadOptions) ?? new AppSettings()).Sanitize();
+                try
+                {
+                    return (JsonSerializer.Deserialize<AppSettings>(text, ReadOptions) ?? new AppSettings()).Sanitize();
+                }
+                catch (JsonException ex)
+                {
+                    // 칸 하나의 형식이 어긋났을 뿐인데(다른 버전이 같은 이름에 다른 형식을 적음, 손으로 고침)
+                    // 예전에는 설정 전체가 기본값으로 돌아갔다. 읽히는 칸은 살린다.
+                    System.Diagnostics.Debug.WriteLine($"설정 일부 파싱 실패, 칸 단위로 다시 읽음: {ex.Message}");
+                    TryBackupCorruptSettings(file);
+                    return LoadTolerant(text).Sanitize();
+                }
             }
         }
         catch (JsonException ex)
         {
             System.Diagnostics.Debug.WriteLine($"설정 파싱 실패: {ex.Message}");
-            TryBackupCorruptSettings(file);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
         {
@@ -120,6 +138,53 @@ public sealed class AppSettings
         }
 
         return new AppSettings();
+    }
+
+    internal const long MaxSettingsBytes = 1024 * 1024;
+
+    // JSON 문법은 맞는데 어떤 칸의 형식이 틀린 경우. 칸마다 따로 읽어 틀린 칸만 기본값으로 둔다.
+    // JSON 문법부터 깨졌으면 JsonException 을 그대로 내보내 호출한 쪽이 기본값으로 돌아가게 한다.
+    private static AppSettings LoadTolerant(string text)
+    {
+        using var document = JsonDocument.Parse(text, new JsonDocumentOptions
+        {
+            AllowTrailingCommas = true,
+            CommentHandling = JsonCommentHandling.Skip,
+        });
+
+        var settings = new AppSettings();
+        if (document.RootElement.ValueKind != JsonValueKind.Object)
+            return settings;
+
+        foreach (var property in document.RootElement.EnumerateObject())
+        {
+            var target = typeof(AppSettings).GetProperty(
+                property.Name,
+                System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.IgnoreCase);
+
+            if (target is null || !target.CanWrite || target.IsDefined(typeof(JsonExtensionDataAttribute), false))
+            {
+                settings.UnknownFields ??= new Dictionary<string, JsonElement>();
+                settings.UnknownFields[property.Name] = property.Value.Clone();
+                continue;
+            }
+
+            try
+            {
+                var value = property.Value.Deserialize(target.PropertyType, ReadOptions);
+                // null 을 double 같은 값 형식에 넣으면 0 이 된다. 기본값을 지키려고 건너뛴다.
+                if (value is null && target.PropertyType.IsValueType && Nullable.GetUnderlyingType(target.PropertyType) is null)
+                    continue;
+
+                target.SetValue(settings, value);
+            }
+            catch (Exception ex) when (ex is JsonException or NotSupportedException or InvalidOperationException or ArgumentException)
+            {
+                System.Diagnostics.Debug.WriteLine($"설정 칸 '{property.Name}' 무시: {ex.Message}");
+            }
+        }
+
+        return settings;
     }
 
     public void Save(string? path = null)
