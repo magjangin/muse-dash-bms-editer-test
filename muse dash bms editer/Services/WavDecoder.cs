@@ -16,7 +16,13 @@ public static class WavDecoder
 
     public static PcmAudioData? Decode(string filePath) => Decode(filePath, out _);
 
-    internal static PcmAudioData? Decode(string filePath, out bool isValidSilent)
+    internal static PcmAudioData? Decode(string filePath, out bool isValidSilent) =>
+        Decode(filePath, out isValidSilent, MaxDataChunkBytes);
+
+    // 키음 하나에 512MB 를 넘는 PCM 은 없다. 손상된 헤더나 잘못 고른 파일을 통째로 메모리에 올리지 않는다.
+    internal const long MaxDataChunkBytes = 512L * 1024 * 1024;
+
+    internal static PcmAudioData? Decode(string filePath, out bool isValidSilent, long maxDataChunkBytes)
     {
         isValidSilent = false;
         if (string.IsNullOrWhiteSpace(filePath) || !File.Exists(filePath))
@@ -56,10 +62,15 @@ public static class WavDecoder
                 var chunkId = System.Text.Encoding.ASCII.GetString(chunkIdBytes);
                 var chunkSize = reader.ReadInt32();
 
-                if (chunkSize < 0)
+                // 녹음을 끝맺지 못한(스트리밍) WAV 는 data 크기 칸이 0xFFFFFFFF(-1) 로 남는다. 0 은 정상 무음 더미일 수 있어 그대로 둔다.
+                // 예전에는 이런 파일을 통째로 버렸다. data 는 보통 마지막 청크라 파일 끝까지를 소리로 본다.
+                var isOpenEndedData = chunkId == "data" && chunkSize < 0;
+                if (chunkSize < 0 && !isOpenEndedData)
                     break;
 
-                var safeChunkSize = (int)Math.Min((long)chunkSize, stream.Length - stream.Position);
+                var safeChunkSize = isOpenEndedData
+                    ? (int)Math.Min(int.MaxValue, stream.Length - stream.Position)
+                    : (int)Math.Min((long)chunkSize, stream.Length - stream.Position);
 
                 if (chunkId == "fmt ")
                 {
@@ -105,7 +116,12 @@ public static class WavDecoder
                 }
                 else if (chunkId == "data")
                 {
+                    if (safeChunkSize > maxDataChunkBytes)
+                        return null;
+
                     dataBytes = reader.ReadBytes(safeChunkSize);
+                    if (isOpenEndedData)
+                        break;
                     if (channels > 0 && sampleRate > 0)
                         break;
                 }
@@ -118,7 +134,7 @@ public static class WavDecoder
                 }
 
                 // RIFF 청크 2바이트 워드 패딩 처리
-                if ((chunkSize & 1) != 0 && stream.Position < stream.Length)
+                if (chunkSize > 0 && (chunkSize & 1) != 0 && stream.Position < stream.Length)
                 {
                     stream.Position++;
                 }
