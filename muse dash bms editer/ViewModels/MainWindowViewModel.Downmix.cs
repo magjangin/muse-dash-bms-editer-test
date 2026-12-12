@@ -178,7 +178,7 @@ public sealed partial class MainWindowViewModel
 
     // 원본에서 딸려 온 건반 줄. 보존줄에 남겨 두면 저장할 때 건반 채널이 그대로 따라 나온다.
     private static readonly Regex KeyboardLines =
-        new(@"^#(?:\d{3,}(?:[1256][1-9]):|LN(?:OBJ|TYPE)\b)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        new(@"^#(?:\d{3,}(?:[1256][1-9]):|LN(?:OBJ|TYPE)\b)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
     // 문서를 변환 결과로 통째로 갈아 끼운다. 되돌리기 한 칸에 전부 담기도록 한 번에 한다.
     private void ReplaceDocumentWithDownmix(
