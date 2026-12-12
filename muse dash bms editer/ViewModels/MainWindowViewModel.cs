@@ -326,6 +326,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         _sortedNoteSecondsCache = null;
         OnPropertyChanged(nameof(Timeline));
         UpdateGridFitAdvice();
+        UpdateNotesPastAudio();
     }
 
     // 오디오 길이가 요구하는 마디 수. 음원이 없으면 0.

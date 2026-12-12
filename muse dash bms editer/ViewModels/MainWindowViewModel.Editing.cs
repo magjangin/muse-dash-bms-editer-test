@@ -184,6 +184,7 @@ public sealed partial class MainWindowViewModel
         // (삭제·이동·키음 교체·복제 어느 것이든 짝을 깨고, 되돌릴 거리가 된다)
         RecordHistory(label);
         RecomputeHolds();
+        UpdateNotesPastAudio();
         OnPropertyChanged(nameof(Notes));
     }
 
