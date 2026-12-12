@@ -28,8 +28,7 @@ public static partial class BmsParser
     private sealed class HeaderReader(
         BmsChart chart,
         List<BmsWavItem> wavItems,
-        string directory,
-        Lazy<Dictionary<string, string>> mediaPathIndex)
+        MediaLookup media)
     {
         private readonly HashSet<HeaderField> _seen = new();
         private readonly List<string> _conditionalLines = new();
@@ -100,7 +99,7 @@ public static partial class BmsParser
             if (key.Length == 3)
                 Has3DigitWav = true;
 
-            var absoluteWavPath = ResolveMediaPath(directory, wavFile, mediaPathIndex, out var pathGuessed, out var fileExists);
+            var absoluteWavPath = ResolveMediaPath(wavFile, media, out var pathGuessed, out var fileExists);
             var item = new BmsWavItem
             {
                 Key = key,
