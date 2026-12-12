@@ -1,0 +1,5 @@
+# 줄바꿈은 저장소에 LF 로 두고, 꺼낼 때 각 PC 설정을 따른다. 설정(core.autocrlf)이 다른 PC 에서 커밋해도
+# 파일 전체가 바뀐 것으로 잡히지 않는다.
+* text=auto
+*.png binary
+*.ico binary
