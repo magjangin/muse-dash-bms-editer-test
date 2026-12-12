@@ -104,7 +104,7 @@ public sealed partial class OggAudioPlayer : IDisposable
 
         try
         {
-            _dataHandle = GCHandle.Alloc(_pcmBytes, GCHandleType.Pinned);
+            _dataHandle = GCHandle.Alloc(AudioOutput.Muted ? new byte[_pcmBytes.Length] : _pcmBytes, GCHandleType.Pinned);
             _header = new WaveHeader
             {
                 Data = _dataHandle.AddrOfPinnedObject() + startByte,
