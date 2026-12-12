@@ -291,9 +291,9 @@ public sealed partial class MainWindowViewModel
             return new NoteCopyResult(0, 0, 0);
 
         // 원본뿐 아니라 이번에 새로 만든 것까지 함께 봐야 복제본끼리 겹치는 것도 막힌다.
-        var occupied = new HashSet<(string Lane, int Measure, long Slot)>();
+        var occupied = new OccupiedSlots(Chart.Notes.Count);
         foreach (var existing in Chart.Notes)
-            occupied.Add(ToSlotKey(existing.LaneId, existing.Measure, existing.Position));
+            occupied.Add(existing.LaneId, existing.Measure, existing.Position, existing.BranchId);
 
         var created = new List<BmsNote>();
         var blocked = 0;
@@ -308,11 +308,13 @@ public sealed partial class MainWindowViewModel
                 continue;
             }
 
-            if (!occupied.Add(ToSlotKey(note.LaneId, targetMeasure, note.Position)))
+            if (occupied.IsTaken(note.LaneId, targetMeasure, note.Position, note.BranchId))
             {
                 blocked++;
                 continue;
             }
+
+            occupied.Add(note.LaneId, targetMeasure, note.Position, note.BranchId);
 
             created.Add(new BmsNote
             {
@@ -338,11 +340,34 @@ public sealed partial class MainWindowViewModel
         return new NoteCopyResult(created.Count, blocked, outOfRange);
     }
 
-    // 마디 내 위치를 0.0001 단위로 끊어 슬롯 키를 만든다.
-    // BMS 위치는 최대 1/1920(≈0.00052) 간격이라 서로 다른 자리가 같은 칸에 들어가지 않고,
-    // double 오차로 미세하게 다른 같은 자리는 하나로 묶인다.
-    private static (string, int, long) ToSlotKey(string laneId, int measure, double position) =>
-        (laneId, measure, (long)Math.Round(position * 10000));
+    // 노트가 이미 있는 자리 모음. 이동·복제가 겹치는 자리를 만들지 않으려고 쓴다.
+    //
+    // 서로 다른 갈래(#IF 1 과 #IF 2)의 노트는 한 판에 같이 나오지 않으므로 같은 자리에 있어도 겹친 것이 아니다.
+    // 예전에는 갈래를 보지 않아서, 두 갈래가 같은 자리를 쓰는 차트에서는 이동이 조용히 거부됐다.
+    // 블록 밖 노트(0)는 어느 갈래와도 같이 나오므로 겹친 것으로 본다.
+    private sealed class OccupiedSlots(int capacity)
+    {
+        private readonly Dictionary<(string Lane, int Measure, long Slot), HashSet<int>> _branches = new(capacity);
+
+        public void Add(string laneId, int measure, double position, int branchId)
+        {
+            var key = ToSlotKey(laneId, measure, position);
+            if (!_branches.TryGetValue(key, out var branches))
+                _branches[key] = branches = new HashSet<int>(1);
+
+            branches.Add(branchId);
+        }
+
+        public bool IsTaken(string laneId, int measure, double position, int branchId) =>
+            _branches.TryGetValue(ToSlotKey(laneId, measure, position), out var branches)
+            && (branchId == 0 || branches.Contains(0) || branches.Contains(branchId));
+
+        // 마디 내 위치를 0.0001 단위로 끊어 슬롯 키를 만든다.
+        // BMS 위치는 최대 1/1920(≈0.00052) 간격이라 서로 다른 자리가 같은 칸에 들어가지 않고,
+        // double 오차로 미세하게 다른 같은 자리는 하나로 묶인다.
+        private static (string, int, long) ToSlotKey(string laneId, int measure, double position) =>
+            (laneId, measure, (long)Math.Round(position * 10000));
+    }
 
     // 지정한 노트들의 키음 번호를 한꺼번에 바꾸고, 실제로 바뀐 개수를 돌려준다.
     public int ReplaceWavKey(IReadOnlyList<BmsNote> notes, string wavKey)
@@ -416,17 +441,20 @@ public sealed partial class MainWindowViewModel
             moves.Add((note, t.Measure, t.Position, t.LaneId));
         }
 
-        // 2단계: 선택 밖의 노트와 부딪히는지, 옮긴 것끼리 겹치는지 확인한다.
-        var occupied = new HashSet<(string, int, long)>();
+        // 2단계: 선택 밖의 노트와 부딪히는지 확인한다.
+        //
+        // 옮긴 것끼리는 보지 않는다. 전부 같은 만큼 움직이므로 새로 겹칠 수 없고, 겹쳤다면 파일에서부터 겹쳐 있던 것이다
+        // (같은 채널 줄이 두 번 나오는 차트). 예전에는 그런 노트가 하나라도 섞이면 방향키가 아무 반응이 없었다.
+        var occupied = new OccupiedSlots(Chart.Notes.Count);
         foreach (var note in Chart.Notes)
         {
             if (!_selectedNotes.Contains(note))
-                occupied.Add(ToSlotKey(note.LaneId, note.Measure, note.Position));
+                occupied.Add(note.LaneId, note.Measure, note.Position, note.BranchId);
         }
 
         foreach (var move in moves)
         {
-            if (!occupied.Add(ToSlotKey(move.LaneId, move.Measure, move.Position)))
+            if (occupied.IsTaken(move.LaneId, move.Measure, move.Position, move.Note.BranchId))
                 return;
         }
 
@@ -489,7 +517,7 @@ public sealed partial class MainWindowViewModel
         return (note.Measure, note.Position, lanes[newIndex].Id);
     }
 
-    // 마디 내 위치를 같은 자리로 볼 허용오차. ToSlotKey 의 1/10000 눈금과 짝이다.
+    // 마디 내 위치를 같은 자리로 볼 허용오차. OccupiedSlots 의 1/10000 눈금과 짝이다.
     private const double PositionEpsilon = 0.0001;
 
     // 이 차트가 쓰는 키 자릿수. 규칙은 WavKey 한 곳에 있고, 검색 창과 컨트롤 패널도
