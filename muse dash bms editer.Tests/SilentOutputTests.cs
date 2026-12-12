@@ -22,6 +22,34 @@ public sealed class SilentOutputTests
     [Fact]
     public void 테스트는_무음으로_돈다() => Assert.Equal(!WantsSound, AudioOutput.Muted);
 
+    [Fact]
+    public void 사람이_직접_실행한_환경에서는_소리가_켜진다()
+    {
+        Assert.False(AudioOutput.ShouldMuteByDefault(_ => null));
+    }
+
+    [Theory]
+    [InlineData("ANTIGRAVITY_AGENT", "1")]
+    [InlineData("CLAUDECODE", "1")]
+    [InlineData("CODEX_THREAD_ID", "thread-1")]
+    [InlineData("CI", "true")]
+    public void 에이전트나_CI_환경에서는_별도_설정_없이도_자동_무음이다(string key, string value)
+    {
+        Assert.True(AudioOutput.ShouldMuteByDefault(k => k == key ? value : null));
+    }
+
+    [Fact]
+    public void 명시적_환경_변수는_에이전트_자동_판정보다_우선한다()
+    {
+        Assert.False(AudioOutput.ShouldMuteByDefault(k => k switch
+        {
+            "ANTIGRAVITY_AGENT" => "1",
+            AudioOutput.MuteVariable => "0",
+            _ => null,
+        }));
+        Assert.True(AudioOutput.ShouldMuteByDefault(k => k == AudioOutput.MuteVariable ? "1" : null));
+    }
+
     // 가장 큰 소리를 넣어도 장치 버퍼는 0 이고, 소리는 평소처럼 끝까지 흘러간다.
     [Fact]
     public void 키음은_끝까지_흐르지만_장치로는_무음만_나간다()
