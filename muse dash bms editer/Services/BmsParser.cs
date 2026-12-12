@@ -113,130 +113,34 @@ public static partial class BmsParser
         string newLine = "\r\n")
     {
         var chart = new BmsChart { NewLine = newLine };
-        var parsedBpm = 120.0;
         var wavItems = new List<BmsWavItem>();
         var internedCodes = new Dictionary<string, string>(StringComparer.Ordinal);
         var internLookup = internedCodes.GetAlternateLookup<ReadOnlySpan<char>>();
         mediaPathIndex ??= new Lazy<Dictionary<string, string>>(() => BuildFileNameIndex(directory));
 
         var maxMeasure = 0;
-        var has3DigitWav = false;
 
-        // 1단계: WAV 정의 및 기본 메타데이터 수집
-        foreach (var rawLine in rawLines)
+        // 1단계: WAV 정의 및 기본 메타데이터 수집 (BmsParser.Headers.cs)
+        var headers = new HeaderReader(chart, wavItems, directory, mediaPathIndex);
+        var headerBranches = new BranchTracker();
+
+        for (var lineIndex = 0; lineIndex < rawLines.Length; lineIndex++)
         {
-            var line = rawLine.Trim();
+            var line = rawLines[lineIndex].Trim();
             if (string.IsNullOrEmpty(line) || !line.StartsWith('#')) continue;
 
             // 데이터 줄(#00111:...)은 2단계 몫이다. 헤더 정규식 열 개를 줄마다 헛돌리지 않는다.
             if (line.Length > 1 && char.IsAsciiDigit(line[1])) continue;
 
-            // 95% 이상을 차지하는 #WAV 줄을 가장 먼저 검사해 헤더 판별 비용을 줄인다.
-            var wavMatch = WavRegex().Match(line);
-            if (wavMatch.Success)
-            {
-                var key = wavMatch.Groups[1].Value.ToUpperInvariant();
-                var wavFile = wavMatch.Groups[2].Value.Trim();
-
-                if (key.Length == 3)
-                {
-                    has3DigitWav = true;
-                }
-
-                var absoluteWavPath = ResolveMediaPath(directory, wavFile, mediaPathIndex, out var pathGuessed, out var fileExists);
-                chart.WavTable[key] = absoluteWavPath;
-
-                var item = new BmsWavItem
-                {
-                    Key = key,
-                    FilePath = absoluteWavPath,
-                    SourceText = wavFile,
-                    IsPathGuessed = pathGuessed,
-                };
-                item.SeedFileExists(fileExists);
-                wavItems.Add(item);
-                continue;
-            }
-
-            var titleMatch = TitleRegex().Match(line);
-            if (titleMatch.Success)
-            {
-                chart.Header.Title = titleMatch.Groups[1].Value.Trim();
-                continue;
-            }
-
-            var artistMatch = ArtistRegex().Match(line);
-            if (artistMatch.Success)
-            {
-                chart.Header.Artist = artistMatch.Groups[1].Value.Trim();
-                continue;
-            }
-
-            var bpmMatch = BpmRegex().Match(line);
-            if (bpmMatch.Success)
-            {
-                if (double.TryParse(bpmMatch.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var tempBpm)
-                    && double.IsFinite(tempBpm) && tempBpm > 0)
-                {
-                    parsedBpm = tempBpm;
-                }
-                continue;
-            }
-
-            var extendedBpmMatch = ExtendedBpmRegex().Match(line);
-            if (extendedBpmMatch.Success)
-            {
-                if (double.TryParse(extendedBpmMatch.Groups[2].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var tableBpm)
-                    && double.IsFinite(tableBpm) && tableBpm > 0)
-                {
-                    chart.BpmTable[extendedBpmMatch.Groups[1].Value.ToUpperInvariant()] = tableBpm;
-                }
-                continue;
-            }
-
-            var genreMatch = GenreRegex().Match(line);
-            if (genreMatch.Success)
-            {
-                chart.Header.Genre = genreMatch.Groups[1].Value.Trim();
-                continue;
-            }
-
-            // #PLAYER 는 1(Single)/2(Couple)/3(Double). 파일 값을 그대로 담아둔다.
-            var playerMatch = PlayerRegex().Match(line);
-            if (playerMatch.Success)
-            {
-                if (int.TryParse(playerMatch.Groups[1].Value, out var tempPlayer))
-                    chart.Header.Player = tempPlayer;
-                continue;
-            }
-
-            var rankMatch = RankRegex().Match(line);
-            if (rankMatch.Success)
-            {
-                if (int.TryParse(rankMatch.Groups[1].Value, out var tempRank))
-                    chart.Header.Rank = tempRank;
-                continue;
-            }
-
-            var playLevelMatch = PlayLevelRegex().Match(line);
-            if (playLevelMatch.Success)
-            {
-                chart.Header.Level = playLevelMatch.Groups[1].Value.Trim();
-                continue;
-            }
-
-            var audioOffsetMatch = AudioOffsetRegex().Match(line);
-            if (audioOffsetMatch.Success)
-            {
-                if (double.TryParse(audioOffsetMatch.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var tempOffset)
-                    && double.IsFinite(tempOffset))
-                    chart.Header.AudioOffsetMs = tempOffset;
-            }
+            if (!headerBranches.TryAdvance(line))
+                headers.Read(line, lineIndex, isConditional: headerBranches.Current > 0);
         }
+
+        headers.ApplyConditionalFallbacks();
+        var has3DigitWav = headers.Has3DigitWav;
 
         // 2단계: 채보 데이터(노트) 및 제어문 파싱
         var currentMeasure = 0;
-        var currentBranchId = 0;
         var branches = new BranchTracker();
 
         for (var lineIndex = 0; lineIndex < rawLines.Length; lineIndex++)
@@ -253,9 +157,9 @@ public static partial class BmsParser
                 chart.PreservedLines.Add(new BmsRawLine
                 {
                     Text = line,
-                    Measure = currentBranchId > 0 ? currentMeasure : -1,
+                    Measure = branches.Current > 0 ? currentMeasure : -1,
                     Order = lineIndex,
-                    BranchId = currentBranchId,
+                    BranchId = branches.Current,
                 });
                 continue;
             }
@@ -267,17 +171,15 @@ public static partial class BmsParser
             if (!dataMatch.Success || !int.TryParse(dataMatch.Groups[1].Value, out measureNum) || measureNum > MaxMeasureNumber)
             {
                 // 갈래를 나누는 제어 줄
-                if (ControlFlowRegex().IsMatch(line))
+                if (branches.TryAdvance(line))
                 {
                     chart.HasConditionalBlocks = true;
-                    currentBranchId = branches.Apply(ControlKeyword(line));
-
                     chart.PreservedLines.Add(new BmsRawLine
                     {
                         Text = line,
                         Measure = currentMeasure,
                         Order = lineIndex,
-                        BranchId = currentBranchId,
+                        BranchId = branches.Current,
                         IsControlFlow = true,
                     });
                     continue;
@@ -285,14 +187,19 @@ public static partial class BmsParser
 
                 // 데이터 줄도 아니고 1단계에서 읽어간 헤더도 아니면 에디터가 모르는 줄이다.
                 // 조건 분기(#IF~#ENDIF) 안의 확장 줄은 분기 소속을 유지해 호이스팅을 막는다.
-                if (!IsConsumedHeader(line))
+                //
+                // 갈래 안의 헤더는 1단계에서 읽어간 것이라도 원문을 그 자리에 보관한다. 예전에는 #IF 안의
+                // #WAV·#TITLE·#BPM 이 저장할 때 블록 밖으로 옮겨지고 같은 번호는 마지막 갈래 것만 남아,
+                // 갈래마다 다른 키음을 쓰는 차트가 열었다 저장만 해도 망가졌다(v0.2.20).
+                if (branches.Current > 0 || !IsConsumedHeader(line))
                 {
                     chart.PreservedLines.Add(new BmsRawLine
                     {
                         Text = line,
-                        Measure = currentBranchId > 0 ? currentMeasure : -1,
+                        Measure = branches.Current > 0 ? currentMeasure : -1,
                         Order = lineIndex,
-                        BranchId = currentBranchId,
+                        BranchId = branches.Current,
+                        Wav = headers.GetConditionalWav(lineIndex),
                     });
                 }
                 continue;
@@ -311,7 +218,7 @@ public static partial class BmsParser
                     Text = line,
                     Measure = measureNum,
                     Order = lineIndex,
-                    BranchId = currentBranchId,
+                    BranchId = branches.Current,
                 });
 
                 // 건반이 없는 뒷마디까지 그리드가 이어지도록 마디 수에도 반영한다.
@@ -349,14 +256,14 @@ public static partial class BmsParser
                     Position = position,
                     WavKey = code,
                     Type = NoteType.Normal,
-                    BranchId = currentBranchId,
+                    BranchId = branches.Current,
                     SourceLineOrder = lineIndex,
                 });
             }
         }
 
         var measureCount = Math.Max(32, maxMeasure + 1);
-        chart.Header.Bpm = parsedBpm;
+        chart.Header.Bpm = headers.Bpm ?? 120.0;
         chart.MeasureCount = measureCount;
         return new BmsParseResult(chart, wavItems, encoding);
     }
@@ -382,9 +289,24 @@ public static partial class BmsParser
         private readonly Stack<(bool IsSwitch, int BranchId)> _frames = new();
         private int _nextBranchId = 1;
 
-        private int Current => _frames.Count > 0 ? _frames.Peek().BranchId : 0;
+        // 지금 줄이 들어 있는 갈래. 0 은 블록 밖.
+        public int Current => _frames.Count > 0 ? _frames.Peek().BranchId : 0;
 
-        public int Apply(string keyword)
+        // 제어 줄이면 갈래를 옮기고 true. 헤더를 읽는 1단계와 채보를 읽는 2단계가 같은 규칙을 쓴다.
+        public bool TryAdvance(string line)
+        {
+            // 제어어의 첫 글자가 아니면 정규식을 돌리지 않는다. 헤더의 대부분인 #WAVxx 가 여기서 걸러진다.
+            if (line.Length < 2 || char.ToUpperInvariant(line[1]) is not ('R' or 'S' or 'E' or 'I' or 'C' or 'D'))
+                return false;
+
+            if (!ControlFlowRegex().IsMatch(line))
+                return false;
+
+            Apply(ControlKeyword(line));
+            return true;
+        }
+
+        private void Apply(string keyword)
         {
             switch (keyword)
             {
@@ -416,8 +338,6 @@ public static partial class BmsParser
                     PopThroughSwitch();
                     break;
             }
-
-            return Current;
         }
 
         private void PopThroughSwitch()

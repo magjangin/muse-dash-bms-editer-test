@@ -24,5 +24,8 @@ public sealed class BmsRawLine
     // #RANDOM / #IF / #ENDIF 등의 조건 제어문 여부
     public bool IsControlFlow { get; set; } = false;
 
+    // 갈래 안에 있던 #WAV 줄이면 그 키음. 저장할 때 번호 자릿수와 상대 경로를 맞춰 이 자리에 다시 쓴다.
+    public BmsWavItem? Wav { get; set; }
+
     public bool IsData => Measure >= 0 || IsControlFlow;
 }
