@@ -60,12 +60,21 @@ public static class BmsWriter
         var emptySlot = new string('0', keyWidth);
         var outputDirectory = Path.GetDirectoryName(Path.GetFullPath(outputFilePath)) ?? "";
 
+        // 갈래 안에서만 정의된 키음은 아래 조건 구역에서 원래 자리에 쓴다. 자리 줄이 없으면(되돌리기 등) 여기에 쓴다.
+        var conditionalWavKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var raw in chart.PreservedLines)
+        {
+            if (raw.Wav is { } conditionalWav)
+                conditionalWavKeys.Add(conditionalWav.Key);
+        }
+
         // 같은 번호가 두 번 정의돼 있으면 마지막 것만 쓴다.
         //
         // WavTable(재생에 쓰는 표)은 원래부터 마지막 것만 남기는데 WavItems 에는 둘 다
         // 들어 있어서, 저장하면 #WAV01 이 두 줄로 늘어났다. 저장할 때마다 늘어나고,
         // 재생과 파일이 서로 다른 파일을 가리키게 된다.
         var uniqueWavItems = wavItems
+            .Where(w => !w.IsConditional || !conditionalWavKeys.Contains(w.Key))
             .Select(w => (PaddedKey: w.Key.PadLeft(keyWidth, '0'), Item: w))
             .GroupBy(x => x.PaddedKey, StringComparer.OrdinalIgnoreCase)
             .Select(g => g.Last())
@@ -89,10 +98,23 @@ public static class BmsWriter
         // 조건 밖 줄이 원문 몇 번째 줄이었는지. 조건 블록을 어디서 끊을지 가르는 데 쓴다.
         var plainSourceOrders = new List<int>();
 
+        var listedWavKeys = wavItems.Select(w => w.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
         foreach (var raw in chart.PreservedLines)
         {
             if (!raw.IsData)
                 continue;
+
+            if (raw.Wav is { } wav)
+            {
+                // 키음 목록에서 지운 번호는 갈래 안의 정의도 쓰지 않는다. 쓰면 다시 열 때 되살아난다.
+                if (listedWavKeys.Contains(wav.Key))
+                {
+                    conditionalLines.Add((raw.Order, raw.Measure,
+                        $"#WAV{wav.Key.PadLeft(keyWidth, '0')} {ResolveOutputPath(wav, outputDirectory)}"));
+                }
+                continue;
+            }
 
             if (raw.IsControlFlow || raw.BranchId > 0)
             {

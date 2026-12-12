@@ -501,13 +501,13 @@ public sealed partial class MainWindowViewModel
     // 예전에는 항상 2자리만 만들었다. 기존 키가 전부 3자리인 차트에서는 2자리 "01" 이
     // "비어 있는" 키로 보이는데, 저장할 때 BmsWriter 가 폭을 3으로 맞추면서 "001" 이 되어
     // 기존 001번 키음을 조용히 덮어썼다. 001을 쓰던 노트가 전부 다른 소리로 바뀌었다.
-    private string GetNextWavKey(ref int startValue, int width, int limit)
+    private string GetNextWavKey(ref int startValue, int width, int limit, HashSet<string> conditionalKeys)
     {
         // 00 / 000 은 "빈 자리"를 뜻하므로 1부터 시작한다.
         for (; startValue <= limit; startValue++)
         {
             var key = WavKey.Format(startValue, width);
-            if (!Chart.WavTable.ContainsKey(key))
+            if (!Chart.WavTable.ContainsKey(key) && !conditionalKeys.Contains(key))
             {
                 startValue++;
                 return key;
@@ -527,6 +527,13 @@ public sealed partial class MainWindowViewModel
         var limit = WavKey.MaxValue(width);
         var nextKeyValue = 1;
         var added = new List<BmsWavItem>();
+
+        // 목록에서 지운 키음이라도 조건 블록 안에 정의 줄이 남아 있으면 그 번호는 쓰지 않는다.
+        // 새 키음이 그 번호를 쓰면 갈래 안에서는 옛 소리로 되돌아간다.
+        var conditionalKeys = Chart.PreservedLines
+            .Where(raw => raw.Wav is not null)
+            .Select(raw => raw.Wav!.Key)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
         List<string>? addedPaths = null;
 
         try
@@ -539,7 +546,7 @@ public sealed partial class MainWindowViewModel
                     break;
                 }
 
-                var key = GetNextWavKey(ref nextKeyValue, width, limit);
+                var key = GetNextWavKey(ref nextKeyValue, width, limit, conditionalKeys);
                 Chart.WavTable[key] = filePath;
                 added.Add(new BmsWavItem { Key = key, FilePath = filePath });
                 addedPaths ??= new List<string>();
