@@ -68,6 +68,14 @@ public static partial class BmsParser
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex ControlFlowRegex();
 
+    [GeneratedRegex(@"^\s*#BASE\s+62\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Base62Regex();
+
+    // 번호에 소문자가 든 정의 줄이나 데이터 줄. 마디 길이(02)·BPM(03, 16진) 채널의 값은 번호가 아니라서 뺀다.
+    // 대소문자를 가려야 하므로 IgnoreCase 를 붙이지 않는다.
+    [GeneratedRegex(@"^\s*#(?:(?:[Ww][Aa][Vv]|[Bb][Mm][Pp]|[Bb][Pp][Mm]|[Ss][Tt][Oo][Pp])(?=\w*[a-z])[0-9a-zA-Z]{2,3}\s|[0-9]{3,}(?!0[23])[0-9a-zA-Z]{2}:.*[a-z])", RegexOptions.CultureInvariant)]
+    private static partial Regex LowercaseKeyRegex();
+
     public const int MaxMeasureNumber = 9999;
 
     private static readonly HashSet<string> SupportedChannels = new(StringComparer.OrdinalIgnoreCase)
@@ -112,6 +120,8 @@ public static partial class BmsParser
         Lazy<Dictionary<string, string>>? mediaPathIndex = null,
         string newLine = "\r\n")
     {
+        ThrowIfCaseSensitiveKeys(rawLines);
+
         var chart = new BmsChart { NewLine = newLine };
         var wavItems = new List<BmsWavItem>();
         var internedCodes = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -266,6 +276,24 @@ public static partial class BmsParser
         chart.Header.Bpm = headers.Bpm ?? 120.0;
         chart.MeasureCount = measureCount;
         return new BmsParseResult(chart, wavItems, encoding);
+    }
+
+    // #BASE 62 는 번호의 대소문자를 구분한다(aa 와 AA 가 다른 키음). 에디터는 36진 번호만 알아서 전부 대문자로 읽는다.
+    //
+    // 그대로 열면 aa 와 AA 가 한 키음으로 합쳐지고, 저장하면 #WAV·노트는 대문자가 되는데 BGM 같은 보존 줄은
+    // 소문자로 남아 없는 번호를 가리킨다. 편집한 뒤에 저장을 막으면 작업이 날아가므로 여는 자리에서 알린다.
+    // #BASE 62 라고 적혀 있어도 소문자 번호를 안 쓰면 36진 차트와 같으니 그대로 연다.
+    private static void ThrowIfCaseSensitiveKeys(string[] rawLines)
+    {
+        if (!Array.Exists(rawLines, static line => Base62Regex().IsMatch(line)))
+            return;
+
+        if (Array.Exists(rawLines, static line => LowercaseKeyRegex().IsMatch(line)))
+        {
+            throw new NotSupportedException(
+                "이 차트는 번호의 대소문자를 구분하는 #BASE 62 형식입니다. 이 에디터는 36진 번호(01~ZZ)만 다룰 수 있어, " +
+                "열어서 저장하면 서로 다른 키음이 하나로 합쳐집니다. 원본을 지키려고 열지 않았습니다.");
+        }
     }
 
     // 제어 줄의 낱말만 대문자로. "#IF 1" -> "IF", "#endsw" -> "ENDSW".
