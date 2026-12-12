@@ -100,24 +100,24 @@ public static partial class BmsParser
         // 적힌 경로에 파일이 없을 때만 만든다. 대부분의 차트는 적힌 그대로라 폴더를 훑을 일이 없다.
         // 파일을 바이트로 한 번만 읽고 인코딩을 가려낸다. 어느 인코딩으로 읽었는지는
         // 결과에 실어 보내, 저장할 때 그대로 되돌려 쓴다.
-        var (rawLines, encoding, newLine, directory, mediaPathIndex) = ReadLinesWithMetadata(filePath, baseDirectory);
-        return ParseLines(rawLines, encoding, directory, mediaPathIndex, newLine);
+        var (rawLines, encoding, newLine, directory, media) = ReadLinesWithMetadata(filePath, baseDirectory);
+        return ParseLines(rawLines, encoding, directory, media, newLine);
     }
 
-    internal static (string[] Lines, Encoding Encoding, string NewLine, string Directory, Lazy<Dictionary<string, string>> MediaPathIndex) ReadLinesWithMetadata(
+    internal static (string[] Lines, Encoding Encoding, string NewLine, string Directory, MediaLookup Media) ReadLinesWithMetadata(
         string filePath, string? baseDirectory = null)
     {
         var directory = baseDirectory ?? Path.GetDirectoryName(filePath) ?? "";
-        var mediaPathIndex = new Lazy<Dictionary<string, string>>(() => BuildFileNameIndex(directory));
-        var (lines, encoding, newLine) = ReadAllLines(filePath, directory, mediaPathIndex);
-        return (lines, encoding, newLine, directory, mediaPathIndex);
+        var media = new MediaLookup(directory);
+        var (lines, encoding, newLine) = ReadAllLines(filePath, media);
+        return (lines, encoding, newLine, directory, media);
     }
 
     internal static BmsParseResult ParseLines(
         string[] rawLines,
         Encoding encoding,
         string directory,
-        Lazy<Dictionary<string, string>>? mediaPathIndex = null,
+        MediaLookup? media = null,
         string newLine = "\r\n")
     {
         ThrowIfCaseSensitiveKeys(rawLines);
@@ -126,12 +126,12 @@ public static partial class BmsParser
         var wavItems = new List<BmsWavItem>();
         var internedCodes = new Dictionary<string, string>(StringComparer.Ordinal);
         var internLookup = internedCodes.GetAlternateLookup<ReadOnlySpan<char>>();
-        mediaPathIndex ??= new Lazy<Dictionary<string, string>>(() => BuildFileNameIndex(directory));
+        media ??= new MediaLookup(directory);
 
         var maxMeasure = 0;
 
         // 1단계: WAV 정의 및 기본 메타데이터 수집 (BmsParser.Headers.cs)
-        var headers = new HeaderReader(chart, wavItems, directory, mediaPathIndex);
+        var headers = new HeaderReader(chart, wavItems, media);
         var headerBranches = new BranchTracker();
 
         for (var lineIndex = 0; lineIndex < rawLines.Length; lineIndex++)
@@ -499,82 +499,6 @@ public static partial class BmsParser
         return 2;
     }
 
-    private const int MaxMediaSearchDepth = 3;
-    private const int MaxMediaSearchFiles = 100_000;
-
-    private static Dictionary<string, string> BuildFileNameIndex(string directory)
-    {
-        var index = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        if (!Directory.Exists(directory))
-            return index;
-
-        var normalizedDirectory = Path.TrimEndingDirectorySeparator(directory);
-
-        // 권한 없는 폴더(드라이브 맨 위의 System Volume Information 등) 하나 때문에 차트를 못 열면 안 된다.
-        // 깊이와 개수도 막아 둔다. 드라이브 맨 위에 둔 차트를 열면 디스크 전체를 훑게 된다.
-        var options = new EnumerationOptions
-        {
-            RecurseSubdirectories = true,
-            IgnoreInaccessible = true,
-            MaxRecursionDepth = MaxMediaSearchDepth,
-            AttributesToSkip = 0,
-        };
-
-        var scanned = 0;
-        foreach (var path in Directory.EnumerateFiles(directory, "*", options))
-        {
-            if (++scanned > MaxMediaSearchFiles)
-                break;
-
-            var fileName = Path.GetFileName(path);
-            var isTopLevel = string.Equals(Path.GetDirectoryName(path), normalizedDirectory, StringComparison.OrdinalIgnoreCase);
-            if (!index.ContainsKey(fileName) || isTopLevel)
-                index[fileName] = path;
-        }
-
-        return index;
-    }
-
-    // guessed: 적힌 자리에 파일이 없어서 같은 이름을 하위 폴더에서 찾아 붙였는지.
-    // 부르는 쪽이 이 결과를 저장 파일에 박지 않도록 구분해서 알려준다.
-    private static string ResolveMediaPath(
-        string baseDirectory, string mediaPath, Lazy<Dictionary<string, string>> fileNameIndex, out bool guessed, out bool fileExists)
-    {
-        guessed = false;
-        fileExists = false;
-
-        try
-        {
-            if (Path.IsPathRooted(mediaPath))
-            {
-                fileExists = File.Exists(mediaPath);
-                return mediaPath;
-            }
-
-            var directPath = Path.GetFullPath(Path.Combine(baseDirectory, mediaPath));
-            if (File.Exists(directPath))
-            {
-                fileExists = true;
-                return directPath;
-            }
-
-            var fileName = Path.GetFileName(mediaPath);
-            if (!string.IsNullOrEmpty(fileName) && fileNameIndex.Value.TryGetValue(fileName, out var indexedPath))
-            {
-                guessed = true;
-                fileExists = true;
-                return indexedPath;
-            }
-
-            return directPath;
-        }
-        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
-        {
-            // 잘못된 경로 문자가 섞인 #WAV 줄 하나로 차트 열기 전체가 실패하지 않게 원문을 유지한다.
-            return mediaPath;
-        }
-    }
-
     // ── 인코딩 감지 ────────────────────────────────────────────────────────────
     //
     // 예전에는 "UTF-8 로 읽어보고 앞 100줄에 U+FFFD 가 있으면 CP949 로 다시 읽기" 였다.
@@ -608,14 +532,14 @@ public static partial class BmsParser
             return Array.Empty<string>();
 
         var directory = Path.GetDirectoryName(filePath) ?? "";
-        var (lines, _, _) = ReadAllLines(filePath, directory, new Lazy<Dictionary<string, string>>(() => BuildFileNameIndex(directory)));
+        var (lines, _, _) = ReadAllLines(filePath, new MediaLookup(directory));
         return lines;
     }
 
     private const long MaxChartFileBytes = 50L * 1024 * 1024;
 
     private static (string[] Lines, Encoding Encoding, string NewLine) ReadAllLines(
-        string filePath, string directory, Lazy<Dictionary<string, string>> fileNameIndex)
+        string filePath, MediaLookup media)
     {
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
 
@@ -635,7 +559,7 @@ public static partial class BmsParser
         if (TryDecodeStrict(bytes, StrictUtf8, out var utf8Text))
             return (SplitLines(utf8Text), DefaultEncoding, newLine);
 
-        var (legacyLines, legacyEncoding) = DecodeLegacy(bytes, directory, fileNameIndex);
+        var (legacyLines, legacyEncoding) = DecodeLegacy(bytes, media);
         return (legacyLines, legacyEncoding, newLine);
     }
 
@@ -724,7 +648,7 @@ public static partial class BmsParser
     //
     // 둘 다 못 가르면 CP932 로 둔다. 야생의 BMS 차트는 Shift_JIS 가 가장 많다.
     private static (string[] Lines, Encoding Encoding) DecodeLegacy(
-        byte[] bytes, string directory, Lazy<Dictionary<string, string>> fileNameIndex)
+        byte[] bytes, MediaLookup media)
     {
         var candidates = new List<(Encoding Encoding, string[] Lines, int DirectResolved, int Score)>(2);
 
@@ -742,7 +666,7 @@ public static partial class BmsParser
 
             var text = candidate.GetString(bytes);
             var lines = SplitLines(text);
-            var directResolved = CountResolvableMedia(lines, directory, fileNameIndex: null);
+            var directResolved = CountResolvableMedia(lines, media, searchSubfolders: false);
             var score = ScoreLegacyText(text);
             candidates.Add((candidate, lines, directResolved, score));
         }
@@ -766,14 +690,14 @@ public static partial class BmsParser
 
         var best = candidates[0];
         var bestResolved = allDirectMiss
-            ? CountResolvableMedia(best.Lines, directory, fileNameIndex)
+            ? CountResolvableMedia(best.Lines, media, searchSubfolders: true)
             : best.DirectResolved;
 
         for (var i = 1; i < candidates.Count; i++)
         {
             var cur = candidates[i];
             var resolved = allDirectMiss
-                ? CountResolvableMedia(cur.Lines, directory, fileNameIndex)
+                ? CountResolvableMedia(cur.Lines, media, searchSubfolders: true)
                 : cur.DirectResolved;
 
             if (resolved > bestResolved || (resolved == bestResolved && cur.Score > best.Score))
@@ -786,7 +710,7 @@ public static partial class BmsParser
         return (best.Lines, best.Encoding);
     }
 
-    private static int CountResolvableMedia(string[] lines, string directory, Lazy<Dictionary<string, string>>? fileNameIndex)
+    private static int CountResolvableMedia(string[] lines, MediaLookup media, bool searchSubfolders)
     {
         var found = 0;
 
@@ -806,13 +730,13 @@ public static partial class BmsParser
 
             try
             {
-                if (directory.Length > 0 && File.Exists(Path.Combine(directory, mediaPath)))
+                if (media.Directory.Length > 0 && media.Exists(Path.GetFullPath(Path.Combine(media.Directory, mediaPath))))
                 {
                     found++;
                     continue;
                 }
 
-                if (fileNameIndex is not null && fileNameIndex.Value.ContainsKey(Path.GetFileName(mediaPath)))
+                if (searchSubfolders && media.Index.Value.ContainsKey(Path.GetFileName(mediaPath)))
                     found++;
             }
             catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
