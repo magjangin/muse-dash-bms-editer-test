@@ -177,9 +177,10 @@ public static class KeyboardChartReader
         var ignoredByGame = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
 
         var has3DigitWav = header.WavKeyLength >= 3;
+        var has2DigitWav = header.WavTexts.Keys.Any(key => key.Length < 3);
         foreach (var (measure, channel, data) in DataLinesInOrder(lines))
         {
-            var chunkSize = BmsParser.DetermineChunkSize(data, has3DigitWav, header.WavTexts);
+            var chunkSize = BmsParser.DetermineChunkSize(data, has3DigitWav, has2DigitWav, header.WavTexts);
             var slots = data.Length / chunkSize;
             if (slots == 0)
                 continue;
