@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using CommunityToolkit.Mvvm.Input;
 using bms_editer.Models;
+using bms_editer.Services;
 
 namespace bms_editer.ViewModels;
 
@@ -94,6 +95,7 @@ public sealed partial class MainWindowViewModel
             return false;
         }
 
+        _playbackStall.Reset();
         _playbackStartSeconds = startSeconds;
         _playbackStartedAt = DateTimeOffset.UtcNow;
         PlaybackPositionSeconds = startSeconds;
@@ -104,6 +106,9 @@ public sealed partial class MainWindowViewModel
         LastErrorMessage = null;
         return true;
     }
+
+    // 장치를 여는 데 걸리는 시간(블루투스는 1초 안팎)보다 넉넉하게 잡는다.
+    private readonly StallDetector _playbackStall = new(thresholdMilliseconds: 3000);
 
     private void UpdatePlaybackPosition()
     {
@@ -123,6 +128,15 @@ public sealed partial class MainWindowViewModel
         var finished = _audioPlayer.IsPlaybackFinished;
         if (finished)
             currentSec = Math.Max(currentSec, OggDurationSeconds);
+
+        // 장치가 멈추면 위치가 얼어붙는다. 예전에는 커서가 그 자리에 선 채 재생 중 상태가 풀리지 않았다.
+        if (!finished && playedSeconds is { } position && _playbackStall.Update(position, Environment.TickCount64))
+        {
+            StopPlayback(resetCursor: false);
+            UserMessageRequested?.Invoke(
+                "오디오 장치가 응답하지 않아 재생을 멈췄습니다.\n\n헤드셋·스피커 연결을 확인한 뒤 다시 재생하십시오. 커서는 멈춘 자리에 그대로 있습니다.");
+            return;
+        }
 
         PlaybackPositionSeconds = currentSec;
 
