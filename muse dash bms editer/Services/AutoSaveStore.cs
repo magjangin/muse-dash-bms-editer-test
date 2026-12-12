@@ -267,7 +267,9 @@ public sealed class AutoSaveStore : IDisposable
     {
         try
         {
-            var chart = ChartFiles(folder).LastOrDefault();
+            // 가장 최근 것이 0 바이트면(디스크가 가득 참, 바이러스 백신이 잘라 냄) 그 앞의 성한 것을 쓴다.
+            // 예전에는 빈 파일을 복구해 노트가 하나도 없는 문서가 열렸고, 성한 옛 판은 그대로 묻혔다.
+            var chart = ChartFiles(folder).LastOrDefault(IsNonEmptyFile);
             if (chart is null)
                 return null;
 
@@ -283,11 +285,32 @@ public sealed class AutoSaveStore : IDisposable
         }
     }
 
+    internal const long MaxMetaBytes = 64 * 1024;
+
+    private static bool IsNonEmptyFile(string path)
+    {
+        try
+        {
+            return new FileInfo(path).Length > 0;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
     private static AutoSaveMeta? TryReadMeta(string metaPath)
     {
         try
         {
-            return File.Exists(metaPath) ? JsonSerializer.Deserialize<AutoSaveMeta>(File.ReadAllText(metaPath)) : null;
+            if (!File.Exists(metaPath))
+                return null;
+
+            // meta.json 은 수백 바이트다. 부풀어 오른 파일은 깨진 것으로 보고 FallbackMeta 로 살린다.
+            if (new FileInfo(metaPath).Length > MaxMetaBytes)
+                return null;
+
+            return JsonSerializer.Deserialize<AutoSaveMeta>(File.ReadAllText(metaPath));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or NotSupportedException)
         {
