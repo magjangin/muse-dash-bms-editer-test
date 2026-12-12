@@ -394,7 +394,7 @@ public sealed class SaveIntegrityTests : IDisposable
 
         var text = BmsWriter.Write(parsed.Chart, "t", "", "", 120, 0, 2, "", parsed.WavItems, path);
 
-        Assert.Contains(@"#WAV01 sounds\kick.wav", text);
+        Assert.Contains("#WAV01 sounds/kick.wav", text);
     }
 
     [Fact]
