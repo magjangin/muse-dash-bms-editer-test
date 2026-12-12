@@ -73,8 +73,10 @@ public sealed partial class MainWindowViewModel
         {
             (source, parsedSource) = KeyboardChartReader.ReadWithChart(filePath);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or FormatException)
+        catch (Exception ex)
         {
+            // LoadBms 와 같은 파서라 던지는 예외도 같다. 예전에는 몇 가지만 받아서, 너무 큰 파일
+            // (InvalidDataException)을 고르면 알림 대신 처리되지 않은 예외로 빠졌다.
             LastErrorMessage = ex.Message;
             return null;
         }
