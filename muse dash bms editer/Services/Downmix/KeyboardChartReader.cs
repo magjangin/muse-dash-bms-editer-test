@@ -42,8 +42,8 @@ public static class KeyboardChartReader
         if (!File.Exists(filePath))
             return (ReadLines(Array.Empty<string>(), filePath), BmsParser.Parse(filePath));
 
-        var (lines, encoding, newLine, directory, mediaPathIndex) = BmsParser.ReadLinesWithMetadata(filePath);
-        return (ReadLines(lines, filePath), BmsParser.ParseLines(lines, encoding, directory, mediaPathIndex, newLine));
+        var (lines, encoding, newLine, directory, media) = BmsParser.ReadLinesWithMetadata(filePath);
+        return (ReadLines(lines, filePath), BmsParser.ParseLines(lines, encoding, directory, media, newLine));
     }
 
     internal static KeyboardChart ReadLines(string[] lines, string filePath)
