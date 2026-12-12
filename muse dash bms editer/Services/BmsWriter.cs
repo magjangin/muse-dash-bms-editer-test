@@ -297,10 +297,30 @@ public static class BmsWriter
     // 적힌 자리에 파일이 없어 하위 폴더에서 같은 이름을 찾아 붙인 경우에는
     // 그 **추측 결과를 파일에 박지 않는다.** 재생에는 쓰되 저장은 원문을 지킨다.
     // 오래된 백업 폴더가 남아 있으면 차트가 조용히 그쪽을 가리키게 되기 때문이다.
+    //
+    // 적힌 상대 경로가 저장할 자리에서도 같은 파일을 가리키면 그때도 원문을 지킨다. 예전에는 늘 새로
+    // 만들어서 `sounds/kick.wav` 가 열었다 저장만 해도 `sounds\kick.wav` 로 바뀌었다(안드로이드는 못 찾는다).
+    // 절대 경로로 적힌 것은 예전처럼 상대 경로로 바꾼다. 그래야 곡 폴더를 옮겨도 열린다.
+    // 다른 폴더에 저장해 원문이 엉뚱한 자리를 가리키게 될 때도 새 상대 경로를 만든다.
     private static string ResolveOutputPath(BmsWavItem wav, string outputDirectory) =>
-        wav.IsPathGuessed && !string.IsNullOrEmpty(wav.SourceText)
+        !string.IsNullOrEmpty(wav.SourceText)
+        && (wav.IsPathGuessed || PointsToSameFile(outputDirectory, wav.SourceText, wav.FilePath))
             ? wav.SourceText
             : MakeRelativePath(outputDirectory, wav.FilePath);
+
+    private static bool PointsToSameFile(string baseDirectory, string writtenPath, string filePath)
+    {
+        try
+        {
+            return !Path.IsPathRooted(writtenPath)
+                && string.Equals(
+                    Path.GetFullPath(Path.Combine(baseDirectory, writtenPath)), filePath, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return false;
+        }
+    }
 
     private static Dictionary<string, int> BuildLaneOrder(IReadOnlyList<LaneDefinition> lanes)
     {

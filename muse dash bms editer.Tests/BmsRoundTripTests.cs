@@ -278,7 +278,7 @@ public sealed class BmsRoundTripTests : IDisposable
         var (result, bpm, wavItems) = (parsed.Chart, parsed.Bpm, parsed.WavItems);
         var text = BmsWriter.Write(result, "", "", "", bpm, 0, 2, "", wavItems, path);
 
-        Assert.Contains(@"#WAV01 sounds\kick.wav", text);
+        Assert.Contains("#WAV01 sounds/kick.wav", text);
     }
 
     [Fact]
