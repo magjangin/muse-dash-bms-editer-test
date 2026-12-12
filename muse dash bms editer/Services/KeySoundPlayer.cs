@@ -54,6 +54,11 @@ public sealed unsafe partial class KeySoundPlayer : IDisposable
     private const short BitsPerSample = 16;
     private const int BlockAlign = Channels * (BitsPerSample / 8);
 
+    // 앞서 나간 버퍼는 다 합쳐 70ms 다. 1초 동안 하나도 안 끝나면 장치가 멈춘 것이다.
+    // 예전에는 완료 신호를 끝없이 기다려서, 앱을 다시 켤 때까지 키음이 나지 않았다.
+    private readonly StallDetector _bufferStall = new(thresholdMilliseconds: 1000);
+    private long _submittedBuffers;
+
     private IntPtr _waveOut = IntPtr.Zero;
     private readonly IntPtr[] _buffers = new IntPtr[BufferCount];
     private readonly IntPtr[] _headerPtrs = new IntPtr[BufferCount];
@@ -390,6 +395,15 @@ public sealed unsafe partial class KeySoundPlayer : IDisposable
         var flags = Volatile.Read(ref hdr->Flags);
         if ((flags & WHDR_DONE) == 0 && (flags & WHDR_PREPARED) != 0)
         {
+            if (_bufferStall.Update(_submittedBuffers, Environment.TickCount64))
+            {
+                // 장치가 멈췄다. 이미 늦은 소리는 버리고 닫는다. 다음 소리가 날 때 다시 연다.
+                _bufferStall.Reset();
+                StopAll();
+                CloseWaveOut();
+                return;
+            }
+
             Thread.Sleep(3);
             return;
         }
@@ -481,6 +495,7 @@ public sealed unsafe partial class KeySoundPlayer : IDisposable
             return;
         }
 
+        _submittedBuffers++;
         currentBufferIndex = (currentBufferIndex + 1) % BufferCount;
     }
 
