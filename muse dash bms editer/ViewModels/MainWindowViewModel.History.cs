@@ -237,5 +237,6 @@ public sealed partial class MainWindowViewModel
         FilePath = item.FilePath,
         SourceText = item.SourceText,
         IsPathGuessed = item.IsPathGuessed,
+        IsConditional = item.IsConditional,
     };
 }
