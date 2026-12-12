@@ -394,7 +394,7 @@ public sealed partial class SceneWavResolver
     [GeneratedRegex(@"(?<!\d)\d+\s*번\s*씬")]
     private static partial Regex LabelSceneRegex();
 
-    [GeneratedRegex(@"_dt-?[0-9.]+", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"_dt-?[0-9.]+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex LabelDeltaRegex();
 
     [GeneratedRegex(@"[\s_]+")]

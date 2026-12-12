@@ -22,7 +22,7 @@ public static partial class WavSearch
     [GeneratedRegex(@"^[0-9]+_")]
     private static partial Regex LeadingCode();
 
-    [GeneratedRegex(@"(_boss)?_dt[0-9.]+$", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"(_boss)?_dt[0-9.]+$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex TrailingDelta();
 
     [GeneratedRegex(@"^([0-9]{2})[0-9]{4}_")]
