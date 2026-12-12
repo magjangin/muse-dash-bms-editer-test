@@ -246,7 +246,7 @@ public static class DownmixEngine
         Type = NoteType.Normal,
     };
 
-    // 마디 안 위치를 0.0001 단위로 끊는다. (MainWindowViewModel.ToSlotKey 와 같은 규칙)
+    // 마디 안 위치를 0.0001 단위로 끊는다. (MainWindowViewModel.OccupiedSlots 와 같은 규칙)
     private static long SlotKey(double time) => (long)Math.Round(time * 10000);
 
     private sealed record DownmixItem(string Lane, KeyboardNote Head, KeyboardNote? Tail, int Order)
