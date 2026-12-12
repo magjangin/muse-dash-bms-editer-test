@@ -50,7 +50,7 @@ muse dash bms editer/
 ├── Views/                      # Avalonia 뷰 및 커스텀 렌더 컨트롤 (NoteGridControl 등)
 ├── note_icons/                 # (로컬 전용) 게임 추출 스프라이트 에셋 (Git 제외)
 └── Properties/PublishProfiles/ # 배포 프로필 (personal.pubxml, release.pubxml)
-muse dash bms editer.Tests/     # xUnit + Avalonia Headless 테스트 (628개)
+muse dash bms editer.Tests/     # xUnit + Avalonia Headless 테스트 (633개)
 tools/                          # Python 오가닉 다운믹스·1:1 원형 커버 CLI 유틸리티
 docs/                           # 설계 원리, 게임별 가이드, 사양, 계획서, 이슈 기록
 ```
@@ -98,7 +98,7 @@ docs/                           # 설계 원리, 게임별 가이드, 사양, �
 
 ## 7. 검증 현황 & 문서 점검 체크리스트
 
-* **현재 버전**: v0.2.24 (`.csproj` 의 `Version`). **테스트 628개 전부 통과** (2026-12-12, Avalonia 12.2.1, `dotnet test -c Release`). 빌드 경고 0개.
+* **현재 버전**: v0.2.25 (`.csproj` 의 `Version`). **테스트 633개 전부 통과** (2026-12-12, Avalonia 12.2.1, `dotnet test -c Release`). 빌드 경고 0개.
   v0.2.6(`32150e2`)에서 0306 배율을 넣다가 `ScaleByKind["0112"]`(38/30)가 같이 지워져 `NoteIconTests.가로로_넓은_0112와_꼬리_달린_0106만_키운다`가 계속 실패했었다. 2026-12-10에 복구했다(포크 `muse dash 2 bms editer`와 `docs/plans/note_circle_icon.md`에는 남아 있었다).
   일부 "실제 차트" 테스트는 개발 PC 의 게임 폴더를 읽고, 없으면 통과로 끝납니다.
 * **문서를 고칠 때 같이 볼 곳**: 새 서비스/뷰모델을 추가하면 [`docs/architecture/code_explanation.md`](docs/architecture/code_explanation.md) 의 표와 테스트 묶음 표,
