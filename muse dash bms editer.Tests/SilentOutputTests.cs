@@ -14,6 +14,9 @@ public sealed class SilentOutputTests
 {
     private const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
 
+    [DllImport("winmm.dll")]
+    private static extern int waveOutGetNumDevs();
+
     private static bool WantsSound => Environment.GetEnvironmentVariable("BMSEDITER_TEST_SOUND") == "1";
 
     [Fact]
@@ -23,7 +26,7 @@ public sealed class SilentOutputTests
     [Fact]
     public void 키음은_끝까지_흐르지만_장치로는_무음만_나간다()
     {
-        if (WantsSound)
+        if (WantsSound || waveOutGetNumDevs() == 0)
             return;
 
         var path = Path.Combine(Path.GetTempPath(), $"bms-silent-{Guid.NewGuid():N}.wav");
@@ -37,21 +40,16 @@ public sealed class SilentOutputTests
             player.Play(path);
             SpinWait.SpinUntil(() => voices.Count > 0, 2000);
 
+            Assert.True(SpinWait.SpinUntil(() => voices.Count == 0, 5000), "키음이 끝나지 않았습니다.");
+
+            // 소리가 버퍼 셋보다 길어서 이때는 셋 다 한 번 이상 채워졌고, 방금 채운 것에 소리의 끝부분이 들어 있다.
+            // (채우기 전의 버퍼는 초기화되지 않은 메모리라 0 이 아닐 수 있다)
             var samples = new short[256];
-            var finished = SpinWait.SpinUntil(() =>
+            foreach (var buffer in buffers)
             {
-                foreach (var buffer in buffers)
-                {
-                    if (buffer == IntPtr.Zero)
-                        continue;
-
-                    Marshal.Copy(buffer, samples, 0, samples.Length);
-                    Assert.All(samples, sample => Assert.Equal(0, sample));
-                }
-                return voices.Count == 0;
-            }, 5000);
-
-            Assert.True(finished, "키음이 끝나지 않았습니다.");
+                Marshal.Copy(buffer, samples, 0, samples.Length);
+                Assert.All(samples, sample => Assert.Equal(0, sample));
+            }
         }
         finally
         {
