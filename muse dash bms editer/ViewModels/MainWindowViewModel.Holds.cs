@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using bms_editer.Models;
 using bms_editer.Services.Holds;
 
@@ -38,6 +39,208 @@ public sealed partial class MainWindowViewModel
     private HashSet<BmsNote> _holdNotes = new();
 
     public bool IsHoldNote(BmsNote note) => _holdNotes.Contains(note);
+
+    // 켜면 홀드 한쪽을 선택·삭제할 때 짝지어진 다른 쪽 노트도 함께 처리한다.
+    [ObservableProperty] private bool _syncHoldPairEditing;
+
+    // P4: 홀드 시작 키음으로 1클릭(시작) → 2클릭(끝)을 찍으면 짝 끝 키음을 자동 배치한다.
+    [ObservableProperty] private bool _isHoldPlacementMode;
+
+    private BmsNote? _pendingHoldHead;
+
+    partial void OnIsHoldPlacementModeChanged(bool value)
+    {
+        if (!value)
+            _pendingHoldHead = null;
+    }
+
+    internal void CancelPendingHoldPlacement()
+    {
+        if (_pendingHoldHead is null)
+            return;
+
+        _pendingHoldHead = null;
+        DocumentNotice = "홀드 2클릭 배치를 취소했습니다.";
+    }
+
+    internal IReadOnlyList<BmsNote> GetHoldPartners(BmsNote note)
+    {
+        if (HoldLinks.Count == 0)
+            return Array.Empty<BmsNote>();
+
+        List<BmsNote>? partners = null;
+        foreach (var link in HoldLinks)
+        {
+            if (ReferenceEquals(link.Head, note))
+                (partners ??= new List<BmsNote>(1)).Add(link.Tail);
+            else if (ReferenceEquals(link.Tail, note))
+                (partners ??= new List<BmsNote>(1)).Add(link.Head);
+        }
+
+        return partners is null ? Array.Empty<BmsNote>() : partners;
+    }
+
+    [RelayCommand]
+    private void ExpandSelectionToHoldPartners()
+    {
+        if (_selectedNotes.Count == 0 || HoldLinks.Count == 0)
+            return;
+
+        var added = 0;
+        foreach (var note in _selectedNotes.ToArray())
+        {
+            foreach (var partner in GetHoldPartners(note))
+            {
+                if (_selectedNotes.Add(partner))
+                    added++;
+            }
+        }
+
+        if (added > 0)
+        {
+            NotifySelectionChanged();
+            DocumentNotice = $"홀드 짝 노트 {added}개를 선택에 추가했습니다.";
+        }
+    }
+
+    // 시작 키음에 대응하는 홀드 끝 키음을 프로파일 규칙(muse_dash.json)에서 찾는다(P4).
+    internal string? FindMatchingTailWavKey(string headWavKey)
+    {
+        var profile = HoldProfile;
+        if (profile.IsNone || string.IsNullOrEmpty(headWavKey))
+            return null;
+
+        var texts = BuildWavTexts();
+        var probeHead = new BmsNote { WavKey = headWavKey };
+
+        foreach (var rule in profile.HoldRules)
+        {
+            if (rule.Role.Type == HoldRoleSource.KeyValue)
+            {
+                var normalizedHead = HoldRoleClassifier.NormalizeKey(headWavKey);
+                var idx = -1;
+                for (var i = 0; i < rule.Role.HeadKeys.Count; i++)
+                {
+                    if (string.Equals(HoldRoleClassifier.NormalizeKey(rule.Role.HeadKeys[i]), normalizedHead, StringComparison.OrdinalIgnoreCase))
+                    {
+                        idx = i;
+                        break;
+                    }
+                }
+                if (idx < 0)
+                    continue;
+
+                if (idx < rule.Role.TailKeys.Count)
+                {
+                    var candidate = HoldRoleClassifier.NormalizeKey(rule.Role.TailKeys[idx]);
+                    var match = WavList.FirstOrDefault(w => string.Equals(HoldRoleClassifier.NormalizeKey(w.Key), candidate, StringComparison.OrdinalIgnoreCase));
+                    if (match is not null)
+                        return match.Key;
+                }
+
+                foreach (var tailKey in rule.Role.TailKeys)
+                {
+                    var candidate = HoldRoleClassifier.NormalizeKey(tailKey);
+                    var match = WavList.FirstOrDefault(w => string.Equals(HoldRoleClassifier.NormalizeKey(w.Key), candidate, StringComparison.OrdinalIgnoreCase));
+                    if (match is not null)
+                        return match.Key;
+                }
+            }
+            else if (rule.Role.Type == HoldRoleSource.FileNameKeyword)
+            {
+                var (role, _) = HoldRoleClassifier.Classify(profile, rule, probeHead, texts);
+                if (role != HoldRole.Head)
+                    continue;
+
+                foreach (var item in WavList)
+                {
+                    var (candidateRole, _) = HoldRoleClassifier.Classify(profile, rule, new BmsNote { WavKey = item.Key }, texts);
+                    if (candidateRole == HoldRole.Tail)
+                        return item.Key;
+                }
+            }
+            else if (rule.Role.Type is HoldRoleSource.FileNameUid or HoldRoleSource.FileNameBase)
+            {
+                var (role, label) = HoldRoleClassifier.Classify(profile, rule, probeHead, texts);
+                if (role != HoldRole.Member || label == HoldRole.Tail)
+                    continue;
+
+                // 파일명에서 시작 라벨을 끝 라벨로 바꾼 것과 일치하는 키음을 최우선으로 찾는다.
+                var headName = texts.TryGetValue(headWavKey, out var headText)
+                    ? HoldRoleClassifier.FileNameWithoutExtension(headText)
+                    : string.Empty;
+
+                string? firstTailKey = null;
+                foreach (var item in WavList)
+                {
+                    var (candRole, candLabel) = HoldRoleClassifier.Classify(profile, rule, new BmsNote { WavKey = item.Key }, texts);
+                    if (candRole != HoldRole.Member || candLabel != HoldRole.Tail)
+                        continue;
+
+                    firstTailKey ??= item.Key;
+
+                    if (headName.Length > 0 && texts.TryGetValue(item.Key, out var candText))
+                    {
+                        var candName = HoldRoleClassifier.FileNameWithoutExtension(candText);
+                        if (IsMatchingHeadTailName(headName, candName, rule.Role.HeadLabels, rule.Role.TailLabels))
+                            return item.Key;
+                    }
+                }
+
+                if (firstTailKey is not null)
+                    return firstTailKey;
+
+                // Alternate 정책(뮤즈 대시)은 같은 종류의 키음이 두 번 나오면 짝이 되므로 끝 라벨 파일이 없어도 같은 키음으로 닫을 수 있다.
+                if (rule.Policy == HoldPairingPolicy.Alternate)
+                    return headWavKey;
+            }
+        }
+
+        return null;
+    }
+
+    private static bool IsMatchingHeadTailName(
+        string headName,
+        string tailName,
+        IReadOnlyList<string> headLabels,
+        IReadOnlyList<string> tailLabels)
+    {
+        foreach (var hl in headLabels)
+        {
+            if (string.IsNullOrEmpty(hl) || !headName.Contains(hl, StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            foreach (var tl in tailLabels)
+            {
+                if (string.IsNullOrEmpty(tl))
+                    continue;
+
+                var expected = headName.Replace(hl, tl, StringComparison.OrdinalIgnoreCase);
+                if (string.Equals(expected, tailName, StringComparison.OrdinalIgnoreCase))
+                    return true;
+            }
+        }
+
+        return false;
+    }
+
+    internal bool AllowsGlobalHoldScope(string headWavKey)
+    {
+        var profile = HoldProfile;
+        if (profile.IsNone || string.IsNullOrEmpty(headWavKey))
+            return false;
+
+        var texts = BuildWavTexts();
+        var probeHead = new BmsNote { WavKey = headWavKey };
+        foreach (var rule in profile.HoldRules)
+        {
+            var (role, label) = HoldRoleClassifier.Classify(profile, rule, probeHead, texts);
+            if (role == HoldRole.Head || (role == HoldRole.Member && label != HoldRole.Tail))
+                return rule.Scope == HoldScope.AllChannels;
+        }
+
+        return false;
+    }
 
     // 검사기 목록에서 고른 항목. 고르면 그 노트를 선택해 격자를 그 자리로 옮긴다.
     [ObservableProperty] private HoldDiagnostic? _selectedHoldDiagnostic;

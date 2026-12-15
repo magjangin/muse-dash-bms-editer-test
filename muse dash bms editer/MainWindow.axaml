@@ -34,6 +34,15 @@
                 <MenuItem Header="{Binding UndoMenuHeader}" Command="{Binding UndoCommand}" InputGesture="Ctrl+Z" />
                 <MenuItem Header="{Binding RedoMenuHeader}" Command="{Binding RedoCommand}" InputGesture="Ctrl+Y" />
                 <Separator />
+                <MenuItem Header="전체 선택" Command="{Binding SelectAllNotesCommand}" InputGesture="Ctrl+A" />
+                <MenuItem Header="잘라내기" Command="{Binding CutSelectedNotesCommand}" InputGesture="Ctrl+X" />
+                <MenuItem Header="복사" Command="{Binding CopySelectedNotesCommand}" InputGesture="Ctrl+C" />
+                <MenuItem Header="붙여넣기 (커서 위치)" Command="{Binding PasteNotesAtCursorCommand}" InputGesture="Ctrl+V" />
+                <Separator />
+                <MenuItem Header="좌우 반전 (미러)" Command="{Binding MirrorSelectedNotesCommand}" InputGesture="Ctrl+M" />
+                <MenuItem Header="현재 격자로 정렬 (퀀타이즈)" Command="{Binding QuantizeSelectedNotesCommand}" InputGesture="Ctrl+Q" />
+                <MenuItem Header="홀드 짝까지 선택 확장" Command="{Binding ExpandSelectionToHoldPartnersCommand}" />
+                <Separator />
                 <MenuItem Header="선택 해제" Command="{Binding ClearNoteSelectionCommand}" InputGesture="Escape" />
                 <MenuItem Header="선택 삭제" Command="{Binding DeleteSelectedNotesCommand}" InputGesture="Delete" />
                 <Separator />
@@ -96,6 +105,7 @@
                 <TextBlock Text="{Binding HoldSummaryText}" ToolTip.Tip="홀드·샌드백 짝 상태입니다. 게임을 켜지 않고도 짝이 깨졌는지 여기서 보입니다." />
                 <TextBlock Text="{Binding NotesPastAudioText}" IsVisible="{Binding HasNotesPastAudio}" Foreground="#FFC857"
                            ToolTip.Tip="격자의 길이는 음원의 길이입니다. 그 뒤의 노트는 화면에 보이지 않고 미리듣기에서도 울리지 않지만 파일에는 남아 있습니다. 다른 곡의 음원을 열지 않았는지 확인하고, 필요 없는 노트면 노트 검색 창에서 마디 범위로 골라 지우십시오." />
+                <TextBlock Text="{Binding DocumentNotice}" Opacity="0.85" />
             </StackPanel>
         </Border>
 
@@ -154,6 +164,7 @@
                         ShowNoteSpeed="{Binding ShowNoteSpeed}"
                         NoteIcons="{Binding NoteIcons}"
                         IsEditMode="{Binding IsEditMode}"
+                        IsHoldPlacementMode="{Binding IsHoldPlacementMode}"
                         SnapToGrid="{Binding SnapToGrid}"
                         SelectedNotes="{Binding SelectedNotes}"
                         HoldLinks="{Binding HoldLinks}"
@@ -161,6 +172,8 @@
                         PlaceNoteCommand="{Binding PlaceNoteCommand}"
                         RemoveNoteCommand="{Binding RemoveNoteCommand}"
                         SelectNotesCommand="{Binding SelectNotesCommand}"
+                        BeginEditBatchCommand="{Binding BeginNoteEditBatchCommand}"
+                        CommitEditBatchCommand="{Binding CommitNoteEditBatchCommand}"
                         KeyDown="OnNoteGridKeyDown"
                         Focusable="True" />
                 </StackPanel>
@@ -326,6 +339,9 @@
                                   ToolTip.Tip="노트가 하나도 없는 레인을 잠깐 감춥니다. 감춘 레인에는 노트를 찍을 수 없습니다" />
                         <CheckBox Content="노트 속도 표시" IsChecked="{Binding ShowNoteSpeed}"
                                   ToolTip.Tip="노트 그림 왼쪽 위에 속도(1~3) 배지를 함께 표시합니다" />
+                        <CheckBox Content="홀드 끝 자동 배치(2클릭)" IsChecked="{Binding IsHoldPlacementMode}"
+                                  Focusable="False"
+                                  ToolTip.Tip="새 홀드를 찍을 때, 시작 키음으로 1클릭(시작) 후 끝 위치를 클릭하면 팔레트를 바꾸지 않아도 끝 키음을 자동 배치합니다" />
                     </StackPanel>
 
                     <TextBlock Text="키음 (#WAV)" FontWeight="Bold" Margin="0,12,0,0" />

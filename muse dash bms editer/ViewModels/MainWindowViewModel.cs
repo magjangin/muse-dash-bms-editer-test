@@ -171,7 +171,12 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private double _playbackPositionSeconds;
     [ObservableProperty] private bool _isPlaybackCursorVisible;
     [ObservableProperty] private bool _isGridSyncFlashVisible;
-    [ObservableProperty] private bool _isPlaying;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanPasteNotes))]
+    private bool _isPlaying;
+
+    // 편집 결과·안내 메시지 (하단 상태줄 오른쪽에 표시).
+    [ObservableProperty] private string _documentNotice = string.Empty;
 
     // 오른쪽 패널 비디오 프리뷰
     [ObservableProperty] private string? _videoFilePath;
