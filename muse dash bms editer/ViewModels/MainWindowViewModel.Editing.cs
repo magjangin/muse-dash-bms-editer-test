@@ -461,54 +461,6 @@ public sealed partial class MainWindowViewModel
         if (args.Measure < 0 || args.Measure > BmsParser.MaxMeasureNumber) return false;
 
         var wavKey = SelectedWavItem.Key;
-
-        // P4: 홀드 2클릭 배치 모드
-        if (IsHoldPlacementMode)
-        {
-            if (_pendingHoldHead is { } pendingHead && Chart.Notes.Contains(pendingHead))
-            {
-                var headPos = pendingHead.Measure + pendingHead.Position;
-                var tailPos = args.Measure + args.Position;
-                var sameLane = string.Equals(pendingHead.LaneId, args.LaneId, StringComparison.OrdinalIgnoreCase);
-
-                if (!sameLane && !AllowsGlobalHoldScope(pendingHead.WavKey))
-                {
-                    DocumentNotice = "홀드 끝은 시작과 같은 레인에 찍어 주세요 (Esc: 취소).";
-                    return false;
-                }
-
-                if (tailPos <= headPos + PositionEpsilon)
-                {
-                    DocumentNotice = "홀드 끝은 시작보다 뒤쪽에 찍어 주세요 (Esc: 취소).";
-                    return false;
-                }
-
-                if (FindMatchingTailWavKey(pendingHead.WavKey) is { } tailKey)
-                {
-                    var placedTail = PlaceSingleNote(args, tailKey, recordHistory);
-                    _pendingHoldHead = null;
-                    if (placedTail is not null)
-                        DocumentNotice = "홀드 쌍을 배치했습니다.";
-                    return placedTail is not null;
-                }
-
-                _pendingHoldHead = null;
-                DocumentNotice = "짝이 되는 홀드 끝(#WAV) 키음을 찾을 수 없습니다.";
-                return false;
-            }
-
-            if (FindMatchingTailWavKey(wavKey) is not null)
-            {
-                var placedHead = PlaceSingleNote(args, wavKey, recordHistory);
-                if (placedHead is not null)
-                {
-                    _pendingHoldHead = placedHead;
-                    DocumentNotice = "홀드 끝 위치를 클릭하세요 (Esc: 취소).";
-                }
-                return placedHead is not null;
-            }
-        }
-
         return PlaceSingleNote(args, wavKey, recordHistory) is not null;
     }
 
@@ -607,9 +559,6 @@ public sealed partial class MainWindowViewModel
 
         if (nearest is null)
             return false;
-
-        if (ReferenceEquals(_pendingHoldHead, nearest))
-            _pendingHoldHead = null;
 
         if (SyncHoldPairEditing && HoldLinks.Count > 0)
         {

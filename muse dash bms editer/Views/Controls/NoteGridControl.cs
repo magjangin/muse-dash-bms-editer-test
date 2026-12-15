@@ -121,9 +121,6 @@ public sealed partial class NoteGridControl : TimelineControlBase
     public static readonly StyledProperty<System.Windows.Input.ICommand?> CommitEditBatchCommandProperty =
         AvaloniaProperty.Register<NoteGridControl, System.Windows.Input.ICommand?>(nameof(CommitEditBatchCommand));
 
-    public static readonly StyledProperty<bool> IsHoldPlacementModeProperty =
-        AvaloniaProperty.Register<NoteGridControl, bool>(nameof(IsHoldPlacementMode));
-
     // 짝이 맞은 홀드. 머리와 꼬리를 몸통으로 이어 그린다.
     public static readonly StyledProperty<IReadOnlyList<HoldLink>?> HoldLinksProperty =
         AvaloniaProperty.Register<NoteGridControl, IReadOnlyList<HoldLink>?>(nameof(HoldLinks));
@@ -214,12 +211,6 @@ public sealed partial class NoteGridControl : TimelineControlBase
     {
         get => GetValue(CommitEditBatchCommandProperty);
         set => SetValue(CommitEditBatchCommandProperty, value);
-    }
-
-    public bool IsHoldPlacementMode
-    {
-        get => GetValue(IsHoldPlacementModeProperty);
-        set => SetValue(IsHoldPlacementModeProperty, value);
     }
 
     // 노트 한 개마다 새로 만들면 프레임당 수천 개가 할당된다. 색이 고정이라 나눠 쓴다.

@@ -190,7 +190,6 @@ public partial class MainWindow
                     return;
 
                 case Key.Escape:
-                    vm.CancelPendingHoldPlacement();
                     vm.ClearNoteSelection();
                     e.Handled = true;
                     return;

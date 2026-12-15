@@ -164,7 +164,6 @@
                         ShowNoteSpeed="{Binding ShowNoteSpeed}"
                         NoteIcons="{Binding NoteIcons}"
                         IsEditMode="{Binding IsEditMode}"
-                        IsHoldPlacementMode="{Binding IsHoldPlacementMode}"
                         SnapToGrid="{Binding SnapToGrid}"
                         SelectedNotes="{Binding SelectedNotes}"
                         HoldLinks="{Binding HoldLinks}"
@@ -339,9 +338,6 @@
                                   ToolTip.Tip="노트가 하나도 없는 레인을 잠깐 감춥니다. 감춘 레인에는 노트를 찍을 수 없습니다" />
                         <CheckBox Content="노트 속도 표시" IsChecked="{Binding ShowNoteSpeed}"
                                   ToolTip.Tip="노트 그림 왼쪽 위에 속도(1~3) 배지를 함께 표시합니다" />
-                        <CheckBox Content="홀드 끝 자동 배치(2클릭)" IsChecked="{Binding IsHoldPlacementMode}"
-                                  Focusable="False"
-                                  ToolTip.Tip="새 홀드를 찍을 때, 시작 키음으로 1클릭(시작) 후 끝 위치를 클릭하면 팔레트를 바꾸지 않아도 끝 키음을 자동 배치합니다" />
                     </StackPanel>
 
                     <TextBlock Text="키음 (#WAV)" FontWeight="Bold" Margin="0,12,0,0" />

@@ -119,17 +119,15 @@ public sealed class EnhancedEditingTests
     }
 
     [Fact]
-    public void HoldPairEditing_And_TwoClickPlacement_Work_With_MuseDashUid()
+    public void HoldPairEditing_And_ExpandSelection_Work_With_MuseDashUid()
     {
         var vm = CreateVmWithWavs(
             ("01", "010201_홀드 지상 시작.wav"),
             ("02", "010201_홀드 지상 끝.wav"));
-        vm.IsHoldPlacementMode = true;
-        vm.SelectedWavItem = vm.WavList[0]; // "01" (시작)
 
-        // 1클릭: 시작 배치
+        vm.SelectedWavItem = vm.WavList[0]; // "01" (시작)
         vm.PlaceNoteCommand.Execute(new NotePlacementArgs("13", 1, 0.0));
-        // 2클릭: 끝("02") 자동 배치
+        vm.SelectedWavItem = vm.WavList[1]; // "02" (끝)
         vm.PlaceNoteCommand.Execute(new NotePlacementArgs("13", 1, 0.5));
 
         Assert.Equal(2, vm.Chart.Notes.Count);
@@ -179,24 +177,6 @@ public sealed class EnhancedEditingTests
         // Undo 1번으로 3개 모두 취소되어야 한다.
         vm.UndoCommand.Execute(null);
         Assert.Empty(vm.Chart.Notes);
-    }
-
-    [Fact]
-    public void CancelPendingHoldPlacement_Clears_Pending_Head()
-    {
-        var vm = CreateVmWithWavs(
-            ("01", "010201_홀드 지상 시작.wav"),
-            ("02", "010201_홀드 지상 끝.wav"));
-        vm.IsHoldPlacementMode = true;
-        vm.SelectedWavItem = vm.WavList[0];
-
-        vm.PlaceNoteCommand.Execute(new NotePlacementArgs("13", 1, 0.0));
-        vm.CancelPendingHoldPlacement();
-
-        // 취소 후 다음 클릭은 끝("02")이 아니라 현재 선택 키음("01")으로 배치되어야 한다.
-        vm.PlaceNoteCommand.Execute(new NotePlacementArgs("13", 1, 0.5));
-        Assert.Equal(2, vm.Chart.Notes.Count);
-        Assert.All(vm.Chart.Notes, n => Assert.Equal("01", n.WavKey));
     }
 
     [Fact]
