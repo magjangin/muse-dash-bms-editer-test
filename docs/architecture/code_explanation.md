@@ -129,7 +129,7 @@
 | 파일명 | 역할 및 특징 |
 | :--- | :--- |
 | **[MainWindowViewModel.cs](../../muse%20dash%20bms%20editer/ViewModels/MainWindowViewModel.cs)** | 중심입니다. 헤더 · 격자 설정 바인딩, 시간축(`Timeline`), 마디 수(음원과 차트 중 큰 쪽을 바닥으로), 음원 오프셋과 자동 맞춤(`TryDetectAudioOffsetMs`), 변경 표시(`IsDirty`)와 제목 표시줄, `Dispose` 를 맡습니다. |
-| **[MainWindowViewModel.Editing.cs](../../muse%20dash%20bms%20editer/ViewModels/MainWindowViewModel.Editing.cs)** | 노트 배치 · 삭제 · 이동(하나라도 못 가면 전부 제자리) · 마디 복제 · 키음 일괄 교체 · 선택, 홀드 짝 함께 편집 · 2클릭 홀드 배치(P4)입니다. **모든 편집이 `NotifyNotesChanged` 를 지나며**, 여기서 되돌리기 기록과 홀드 짝 재계산이 같이 돕니다. |
+| **[MainWindowViewModel.Editing.cs](../../muse%20dash%20bms%20editer/ViewModels/MainWindowViewModel.Editing.cs)** | 노트 배치 · 삭제 · 이동(하나라도 못 가면 전부 제자리) · 마디 복제 · 키음 일괄 교체 · 선택입니다. **모든 편집이 `NotifyNotesChanged` 를 지나며**, 여기서 되돌리기 기록과 홀드 짝 재계산이 같이 돕니다. |
 | **[MainWindowViewModel.Editing.Extended.cs](../../muse%20dash%20bms%20editer/ViewModels/MainWindowViewModel.Editing.Extended.cs)** | 전체 선택(`Ctrl+A`) · 잘라내기(`Ctrl+X`) · 복사(`Ctrl+C`) · 커서 위치 붙여넣기(`Ctrl+V`) · 좌우 반전(`Ctrl+M`) · 현재 격자 정렬(`Ctrl+Q`) 및 드래그 편집을 한 번의 되돌리기 단위로 묶는 편집 배치(`Begin/CommitNoteEditBatch`)입니다. |
 | **[MainWindowViewModel.History.cs](../../muse%20dash%20bms%20editer/ViewModels/MainWindowViewModel.History.cs)** | 되돌리기 / 다시 하기 명령과 스냅샷 뜨기 · 되살리기입니다. 노트 · 키음 표 · 선택을 담고, 건반 BMS 가져오기를 되돌릴 때만 헤더 · 보존줄까지 문서 전체를 되살립니다. |
 | **[MainWindowViewModel.Holds.cs](../../muse%20dash%20bms%20editer/ViewModels/MainWindowViewModel.Holds.cs)** | `muse_dash` 프로파일로 짝을 다시 읽고(`RecomputeHolds`), 격자에 줄 몸통(`HoldLinks`) · 경고 노트(`HoldProblemNotes`) · 상태줄 요약 · 검사기 목록을 내놓습니다. |

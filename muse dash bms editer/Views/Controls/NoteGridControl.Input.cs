@@ -59,13 +59,10 @@ public sealed partial class NoteGridControl
         {
             if (PlaceNoteCommand?.CanExecute(args) == true)
             {
-                if (!IsHoldPlacementMode)
-                {
-                    BeginEditBatchCommand?.Execute(null);
-                    _editDragKind = EditDragKind.Place;
-                    _lastEditDragPlacement = args;
-                    e.Pointer.Capture(this);
-                }
+                BeginEditBatchCommand?.Execute(null);
+                _editDragKind = EditDragKind.Place;
+                _lastEditDragPlacement = args;
+                e.Pointer.Capture(this);
 
                 PlaceNoteCommand.Execute(args);
                 InvalidateVisual();

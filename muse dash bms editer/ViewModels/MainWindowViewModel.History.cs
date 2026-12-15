@@ -66,7 +66,6 @@ public sealed partial class MainWindowViewModel
     {
         _isNoteEditBatchActive = false;
         _batchEditCount = 0;
-        _pendingHoldHead = null;
         InvalidateWavSnapshot();
         _history.Reset(TakeSnapshot("불러오기", includeDocument: true));
         NotifyHistoryChanged();
