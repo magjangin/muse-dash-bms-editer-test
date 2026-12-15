@@ -64,6 +64,9 @@ public sealed partial class MainWindowViewModel
     // 문서를 새로 열거나 비운 직후. 이전 문서의 편집으로 거슬러 올라가면 안 된다.
     private void ResetEditHistory()
     {
+        _isNoteEditBatchActive = false;
+        _batchEditCount = 0;
+        _pendingHoldHead = null;
         InvalidateWavSnapshot();
         _history.Reset(TakeSnapshot("불러오기", includeDocument: true));
         NotifyHistoryChanged();

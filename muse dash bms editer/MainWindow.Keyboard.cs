@@ -125,6 +125,36 @@ public partial class MainWindow
                     ExecuteIfPossible(v => v.UndoCommand);
                     e.Handled = true;
                     break;
+
+                case Key.A:
+                    ExecuteIfPossible(v => v.SelectAllNotesCommand);
+                    e.Handled = true;
+                    break;
+
+                case Key.C:
+                    ExecuteIfPossible(v => v.CopySelectedNotesCommand);
+                    e.Handled = true;
+                    break;
+
+                case Key.X:
+                    ExecuteIfPossible(v => v.CutSelectedNotesCommand);
+                    e.Handled = true;
+                    break;
+
+                case Key.V:
+                    ExecuteIfPossible(v => v.PasteNotesAtCursorCommand);
+                    e.Handled = true;
+                    break;
+
+                case Key.M:
+                    ExecuteIfPossible(v => v.MirrorSelectedNotesCommand);
+                    e.Handled = true;
+                    break;
+
+                case Key.Q:
+                    ExecuteIfPossible(v => v.QuantizeSelectedNotesCommand);
+                    e.Handled = true;
+                    break;
             }
         }
 
@@ -160,6 +190,7 @@ public partial class MainWindow
                     return;
 
                 case Key.Escape:
+                    vm.CancelPendingHoldPlacement();
                     vm.ClearNoteSelection();
                     e.Handled = true;
                     return;

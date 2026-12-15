@@ -68,7 +68,10 @@ public sealed partial class MainWindowViewModel
 
         // 모든 편집 경로가 여기를 지난다. 홀드 짝과 되돌리기 기록도 여기서 한 번에 처리한다.
         // (삭제·이동·키음 교체·복제 어느 것이든 짝을 깨고, 되돌릴 거리가 된다)
-        RecordHistory(label);
+        if (_isNoteEditBatchActive)
+            _batchEditCount++;
+        else
+            RecordHistory(label);
         RecomputeHolds();
         UpdateNotesPastAudio();
         OnPropertyChanged(nameof(Notes));
@@ -89,6 +92,18 @@ public sealed partial class MainWindowViewModel
     {
         if (!args.Additive)
         {
+            if (SyncHoldPairEditing && HoldLinks.Count > 0 && args.Notes.Count > 0)
+            {
+                var expanded = new HashSet<BmsNote>(args.Notes);
+                foreach (var note in args.Notes)
+                {
+                    foreach (var partner in GetHoldPartners(note))
+                        expanded.Add(partner);
+                }
+                SetNoteSelection(expanded);
+                return;
+            }
+
             SetNoteSelection(args.Notes);
             return;
         }
@@ -96,8 +111,20 @@ public sealed partial class MainWindowViewModel
         // 이미 고른 것에 더한다. 이미 들어 있는 것을 다시 고르면 빼서, 잘못 잡은 것을 되돌릴 수 있다.
         foreach (var note in args.Notes)
         {
-            if (!_selectedNotes.Add(note))
+            var toggledIn = _selectedNotes.Add(note);
+            if (!toggledIn)
                 _selectedNotes.Remove(note);
+
+            if (SyncHoldPairEditing && HoldLinks.Count > 0)
+            {
+                foreach (var partner in GetHoldPartners(note))
+                {
+                    if (toggledIn)
+                        _selectedNotes.Add(partner);
+                    else
+                        _selectedNotes.Remove(partner);
+                }
+            }
         }
 
         NotifySelectionChanged();
@@ -285,6 +312,18 @@ public sealed partial class MainWindowViewModel
     {
         if (_selectedNotes.Count == 0) return;
 
+        if (SyncHoldPairEditing && HoldLinks.Count > 0)
+        {
+            var expanded = new HashSet<BmsNote>(_selectedNotes);
+            foreach (var note in _selectedNotes)
+            {
+                foreach (var partner in GetHoldPartners(note))
+                    expanded.Add(partner);
+            }
+            DeleteNotes(expanded.ToArray());
+            return;
+        }
+
         // 바로 옆에 있는 DeleteNotes 가 같은 일을 한다. 루프를 두 벌 두면 한쪽만 고치게 된다.
         DeleteNotes(SelectedNotes);
     }
@@ -408,20 +447,77 @@ public sealed partial class MainWindowViewModel
     private const double PositionEpsilon = 0.0001;
 
     [RelayCommand]
-    private void PlaceNote(NotePlacementArgs args)
+    private void PlaceNote(NotePlacementArgs args) => PlaceNoteCore(args, recordHistory: !_isNoteEditBatchActive);
+
+    private bool PlaceNoteCore(NotePlacementArgs args, bool recordHistory)
     {
         if (IsPlaying)
+        {
             StopPlaybackAtCurrentPosition();
+            return false;
+        }
 
-        if (SelectedWavItem is null) return;
-        if (args.Measure < 0 || args.Measure > BmsParser.MaxMeasureNumber) return;
+        if (SelectedWavItem is null) return false;
+        if (args.Measure < 0 || args.Measure > BmsParser.MaxMeasureNumber) return false;
 
         var wavKey = SelectedWavItem.Key;
 
-        var existing = Chart.Notes.Find(n => 
-            n.Measure == args.Measure && 
-            n.LaneId == args.LaneId && 
-            Math.Abs(n.Position - args.Position) < 0.0001);
+        // P4: 홀드 2클릭 배치 모드
+        if (IsHoldPlacementMode)
+        {
+            if (_pendingHoldHead is { } pendingHead && Chart.Notes.Contains(pendingHead))
+            {
+                var headPos = pendingHead.Measure + pendingHead.Position;
+                var tailPos = args.Measure + args.Position;
+                var sameLane = string.Equals(pendingHead.LaneId, args.LaneId, StringComparison.OrdinalIgnoreCase);
+
+                if (!sameLane && !AllowsGlobalHoldScope(pendingHead.WavKey))
+                {
+                    DocumentNotice = "홀드 끝은 시작과 같은 레인에 찍어 주세요 (Esc: 취소).";
+                    return false;
+                }
+
+                if (tailPos <= headPos + PositionEpsilon)
+                {
+                    DocumentNotice = "홀드 끝은 시작보다 뒤쪽에 찍어 주세요 (Esc: 취소).";
+                    return false;
+                }
+
+                if (FindMatchingTailWavKey(pendingHead.WavKey) is { } tailKey)
+                {
+                    var placedTail = PlaceSingleNote(args, tailKey, recordHistory);
+                    _pendingHoldHead = null;
+                    if (placedTail is not null)
+                        DocumentNotice = "홀드 쌍을 배치했습니다.";
+                    return placedTail is not null;
+                }
+
+                _pendingHoldHead = null;
+                DocumentNotice = "짝이 되는 홀드 끝(#WAV) 키음을 찾을 수 없습니다.";
+                return false;
+            }
+
+            if (FindMatchingTailWavKey(wavKey) is not null)
+            {
+                var placedHead = PlaceSingleNote(args, wavKey, recordHistory);
+                if (placedHead is not null)
+                {
+                    _pendingHoldHead = placedHead;
+                    DocumentNotice = "홀드 끝 위치를 클릭하세요 (Esc: 취소).";
+                }
+                return placedHead is not null;
+            }
+        }
+
+        return PlaceSingleNote(args, wavKey, recordHistory) is not null;
+    }
+
+    private BmsNote? PlaceSingleNote(NotePlacementArgs args, string wavKey, bool recordHistory)
+    {
+        var existing = Chart.Notes.Find(n =>
+            n.Measure == args.Measure &&
+            n.LaneId == args.LaneId &&
+            Math.Abs(n.Position - args.Position) < PositionEpsilon);
 
         if (existing is not null)
         {
@@ -429,26 +525,48 @@ public sealed partial class MainWindowViewModel
             if (string.Equals(existing.WavKey, wavKey, StringComparison.OrdinalIgnoreCase))
             {
                 PlayWavSound(wavKey);
-                return;
+                return existing;
             }
 
             existing.WavKey = wavKey;
-        }
-        else
-        {
-            var note = new BmsNote
-            {
-                Measure = args.Measure,
-                LaneId = args.LaneId,
-                Position = args.Position,
-                WavKey = wavKey,
-                Type = NoteType.Normal
-            };
-            Chart.Notes.Add(note);
+            PlayWavSound(wavKey);
+            NotifyNotesWithOptionalHistory("노트 키음 변경", recordHistory);
+            return existing;
         }
 
+        var note = new BmsNote
+        {
+            Measure = args.Measure,
+            LaneId = args.LaneId,
+            Position = args.Position,
+            WavKey = wavKey,
+            Type = NoteType.Normal
+        };
+        Chart.Notes.Add(note);
+
         PlayWavSound(wavKey);
-        NotifyNotesChanged("노트 배치");
+        NotifyNotesWithOptionalHistory("노트 배치", recordHistory);
+        return note;
+    }
+
+    private void NotifyNotesWithOptionalHistory(string label, bool recordHistory)
+    {
+        if (recordHistory || _isNoteEditBatchActive)
+        {
+            NotifyNotesChanged(label);
+            return;
+        }
+
+        var prevBatch = _isNoteEditBatchActive;
+        _isNoteEditBatchActive = true;
+        try
+        {
+            NotifyNotesChanged(label);
+        }
+        finally
+        {
+            _isNoteEditBatchActive = prevBatch;
+        }
     }
 
     // 우클릭한 자리에서 가장 가까운 노트 하나를 지운다.
@@ -457,10 +575,15 @@ public sealed partial class MainWindowViewModel
     // 192분할처럼 촘촘하게 찍어두면 엉뚱한 옆 노트가 지워졌다. 게다가 Find 는
     // "가장 가까운"이 아니라 "처음 찾은" 것을 골라서 어느 게 지워질지 예측할 수 없었다.
     [RelayCommand]
-    private void RemoveNote(NotePlacementArgs args)
+    private void RemoveNote(NotePlacementArgs args) => RemoveNoteCore(args, recordHistory: !_isNoteEditBatchActive);
+
+    private bool RemoveNoteCore(NotePlacementArgs args, bool recordHistory)
     {
         if (IsPlaying)
+        {
             StopPlaybackAtCurrentPosition();
+            return false;
+        }
 
         // 격자 한 칸의 절반. 격자로 표현 못 하는 자리(잇단음)의 노트도 집을 수 있으면서,
         // 옆 칸까지 넘어가지는 않는 폭이다.
@@ -483,11 +606,29 @@ public sealed partial class MainWindowViewModel
         }
 
         if (nearest is null)
-            return;
+            return false;
+
+        if (ReferenceEquals(_pendingHoldHead, nearest))
+            _pendingHoldHead = null;
+
+        if (SyncHoldPairEditing && HoldLinks.Count > 0)
+        {
+            var partners = GetHoldPartners(nearest);
+            if (partners.Count > 0)
+            {
+                var toRemove = new HashSet<BmsNote>(partners) { nearest };
+                Chart.Notes.RemoveAll(toRemove.Contains);
+                _selectedNotes.ExceptWith(toRemove);
+                NotifyNotesWithOptionalHistory($"홀드 쌍 {toRemove.Count}개 삭제", recordHistory);
+                NotifySelectionChanged();
+                return true;
+            }
+        }
 
         Chart.Notes.Remove(nearest);
         _selectedNotes.Remove(nearest);
-        NotifyNotesChanged("노트 삭제");
+        NotifyNotesWithOptionalHistory("노트 삭제", recordHistory);
         NotifySelectionChanged();
+        return true;
     }
 }
