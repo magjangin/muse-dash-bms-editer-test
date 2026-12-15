@@ -9,7 +9,7 @@ using Avalonia.Platform;
 
 namespace bms_editer.Services;
 
-// 몬스터가 등장하는 방향. UID 끝 두 자리(yy)로 알 수 있다: 07·10 위에서, 13·16 아래에서.
+// 몬스터가 등장하는 방향. UID 끝 두 자리(yy)로 알 수 있다: 07·10 위에서, 13·16 아래에서(라이더 07·10 은 아래).
 // 속도 2·3 은 같은 모션의 다음 두 번호(08·09, 11·12, 14·15, 17·18)라 속도 1 번호로 바꿔서 본다.
 public enum NoteDirection
 {
@@ -151,33 +151,14 @@ public sealed class NoteIconCatalog : IDisposable
     private static bool IsBossAction(string uid) =>
         uid.Length == 6 && !uid.AsSpan(0, 2).SequenceEqual("00") && uid.AsSpan(2, 2).SequenceEqual("01");
 
+    // 번호는 씬에 상관없이 모드(muse dash test 의 BmsWavParser) 기준이다. 게임 공식 데이터는 씬 07·08 의
+    // 번호가 다르지만(0109 = 1→2 전환), 모드는 080109 를 원거리2 시작으로 재생한다.
     public static BossMarker BossMarkerOf(string uid)
     {
         if (!IsBossAction(uid))
             return BossMarker.None;
 
-        var scene = uid.AsSpan(0, 2);
-        var yy = uid.AsSpan(4, 2);
-        bool isShiftedScene = scene.SequenceEqual("07") || scene.SequenceEqual("08");
-
-        if (isShiftedScene)
-        {
-            return yy switch
-            {
-                "01" => BossMarker.Enter,
-                "02" => BossMarker.Exit,
-                "03" or "04" => BossMarker.CloseAttack,
-                "05" or "07" => BossMarker.Start,
-                "06" or "08" => BossMarker.End,
-                "09" => BossMarker.SwitchTo2,
-                "10" => BossMarker.SwitchTo1,
-                "13" => BossMarker.Sandbag,
-                "14" => BossMarker.SandbagExit,
-                _ => BossMarker.None,
-            };
-        }
-
-        return yy switch
+        return uid.AsSpan(4, 2) switch
         {
             "01" => BossMarker.Enter,
             "02" => BossMarker.Exit,
@@ -206,9 +187,11 @@ public sealed class NoteIconCatalog : IDisposable
             return NoteDirection.None;
 
         uid = SpeedOneOf(uid);
+        // 라이더(16)의 07·10 은 다른 종류와 반대로 아래에서 온다(게임 프리팹 이름 *_down).
+        var isRider = uid.AsSpan(2, 2).SequenceEqual("16");
         return uid.AsSpan(4, 2) switch
         {
-            "07" or "10" => NoteDirection.Up,
+            "07" or "10" => isRider ? NoteDirection.Down : NoteDirection.Up,
             "13" or "16" => NoteDirection.Down,
             _ => NoteDirection.None,
         };
