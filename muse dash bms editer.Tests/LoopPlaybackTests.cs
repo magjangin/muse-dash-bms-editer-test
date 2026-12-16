@@ -427,4 +427,45 @@ public sealed class LoopPlaybackTests(ITestOutputHelper output)
         Assert.NotEqual(withLoop.At(60, 130), plain.At(60, 130));
         Assert.Equal(plain.At(60, 210), withLoop.At(60, 210)); // 구간 밖은 그대로
     });
+
+    // 파형의 A·B 글자는 마디 라벨(11px)보다 확실히 커야 한다. 12px 일 때는 파형 막대 사이에서 잘 안 보였다.
+    [Fact]
+    public void 파형의_A_B_글자는_마디_라벨보다_크게_그린다() => HoldTestSupport.RunOnUiThread(() =>
+    {
+        var waveform = new OggWaveformControl
+        {
+            Width = 120,
+            MeasureCount = 4,
+            RowHeight = 16,
+            VerticalZoom = 1,
+            HorizontalZoom = 1,
+            BeatSplit = 16,
+            GridMeasure = 4,
+            Bpm = 120,
+            LoopStartPosition = 1.0,
+            LoopEndPosition = 3.0,
+            IsLoopEnabled = true,
+        };
+        var snapshot = GridSnapshot.Capture(waveform);
+        snapshot.Save(Artifact("loop-waveform-labels.png"));
+
+        // 세로 보기에서 1마디(A)는 y=192 이고 글자는 그 바로 위 오른쪽 끝에 놓인다.
+        // 글자 색(주황)이 칠해진 줄 수가 곧 글자 높이다. A 선(y≈191~193)은 세지 않는다.
+        var rows = 0;
+        for (var y = 140; y < 190; y++)
+        {
+            for (var x = 60; x < 120; x++)
+            {
+                var c = snapshot.At(x, y);
+                if (c.R > 180 && c.G > 120 && c.B < 130)
+                {
+                    rows++;
+                    break;
+                }
+            }
+        }
+
+        output.WriteLine($"A 글자 높이: {rows}px");
+        Assert.True(rows >= 11, $"A 글자 높이가 {rows}px 뿐입니다");
+    });
 }

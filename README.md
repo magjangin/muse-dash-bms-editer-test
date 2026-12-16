@@ -168,7 +168,7 @@
 # 실행
 dotnet run --project "muse dash bms editer/muse dash bms editer.csproj"
 
-# 테스트 (709개 단위·통합 테스트, 화면 없이 창까지 띄워 확인)
+# 테스트 (710개 단위·통합 테스트, 화면 없이 창까지 띄워 확인)
 dotnet test "muse dash bms editer.slnx"
 
 # [추천] 한 번에 빌드 (1번 개인용 + 2번 릴리즈용 둘 다 빌드)

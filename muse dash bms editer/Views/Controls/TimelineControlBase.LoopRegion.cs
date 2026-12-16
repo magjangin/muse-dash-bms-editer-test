@@ -50,6 +50,9 @@ public abstract partial class TimelineControlBase
     private static readonly IBrush LoopInactiveLabelBrush = new SolidColorBrush(Color.FromRgb(190, 190, 190)).ToImmutable();
     private static readonly Typeface LoopLabelTypeface = new("Inter, Arial, sans-serif", FontStyle.Normal, FontWeight.Bold);
 
+    // 마디 라벨(11px)보다 확실히 크게. 12px 일 때는 파형 막대 사이에서 잘 안 보였다.
+    private const double LoopLabelFontSize = 18.0;
+
     private readonly Dictionary<(string Text, bool Active), FormattedText> _loopLabelCache = new();
 
     // 마디 위치 → 타임라인 좌표(px). 노트와 같은 규칙이다(NoteGridControl.TimelineAxis):
@@ -136,7 +139,7 @@ public abstract partial class TimelineControlBase
             CultureInfo.InvariantCulture,
             FlowDirection.LeftToRight,
             LoopLabelTypeface,
-            12.0,
+            LoopLabelFontSize,
             active ? LoopActiveLabelBrush : LoopInactiveLabelBrush);
 
         _loopLabelCache[(text, active)] = formatted;
