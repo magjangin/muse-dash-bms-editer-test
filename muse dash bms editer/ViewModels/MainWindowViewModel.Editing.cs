@@ -92,18 +92,6 @@ public sealed partial class MainWindowViewModel
     {
         if (!args.Additive)
         {
-            if (SyncHoldPairEditing && HoldLinks.Count > 0 && args.Notes.Count > 0)
-            {
-                var expanded = new HashSet<BmsNote>(args.Notes);
-                foreach (var note in args.Notes)
-                {
-                    foreach (var partner in GetHoldPartners(note))
-                        expanded.Add(partner);
-                }
-                SetNoteSelection(expanded);
-                return;
-            }
-
             SetNoteSelection(args.Notes);
             return;
         }
@@ -114,17 +102,6 @@ public sealed partial class MainWindowViewModel
             var toggledIn = _selectedNotes.Add(note);
             if (!toggledIn)
                 _selectedNotes.Remove(note);
-
-            if (SyncHoldPairEditing && HoldLinks.Count > 0)
-            {
-                foreach (var partner in GetHoldPartners(note))
-                {
-                    if (toggledIn)
-                        _selectedNotes.Add(partner);
-                    else
-                        _selectedNotes.Remove(partner);
-                }
-            }
         }
 
         NotifySelectionChanged();
@@ -311,18 +288,6 @@ public sealed partial class MainWindowViewModel
     private void DeleteSelectedNotes()
     {
         if (_selectedNotes.Count == 0) return;
-
-        if (SyncHoldPairEditing && HoldLinks.Count > 0)
-        {
-            var expanded = new HashSet<BmsNote>(_selectedNotes);
-            foreach (var note in _selectedNotes)
-            {
-                foreach (var partner in GetHoldPartners(note))
-                    expanded.Add(partner);
-            }
-            DeleteNotes(expanded.ToArray());
-            return;
-        }
 
         // 바로 옆에 있는 DeleteNotes 가 같은 일을 한다. 루프를 두 벌 두면 한쪽만 고치게 된다.
         DeleteNotes(SelectedNotes);
@@ -559,20 +524,6 @@ public sealed partial class MainWindowViewModel
 
         if (nearest is null)
             return false;
-
-        if (SyncHoldPairEditing && HoldLinks.Count > 0)
-        {
-            var partners = GetHoldPartners(nearest);
-            if (partners.Count > 0)
-            {
-                var toRemove = new HashSet<BmsNote>(partners) { nearest };
-                Chart.Notes.RemoveAll(toRemove.Contains);
-                _selectedNotes.ExceptWith(toRemove);
-                NotifyNotesWithOptionalHistory($"홀드 쌍 {toRemove.Count}개 삭제", recordHistory);
-                NotifySelectionChanged();
-                return true;
-            }
-        }
 
         Chart.Notes.Remove(nearest);
         _selectedNotes.Remove(nearest);
