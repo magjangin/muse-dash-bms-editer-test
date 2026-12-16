@@ -10,7 +10,7 @@ using bms_editer.Services;
 
 namespace bms_editer.Views.Controls;
 
-public abstract class TimelineControlBase : Control
+public abstract partial class TimelineControlBase : Control
 {
     public static readonly StyledProperty<double> RowHeightProperty =
         AvaloniaProperty.Register<TimelineControlBase, double>(nameof(RowHeight), 16.0);
@@ -175,7 +175,8 @@ public abstract class TimelineControlBase : Control
         AffectsRender<TimelineControlBase>(
             RowHeightProperty, VerticalZoomProperty, HorizontalZoomProperty, MeasureCountProperty,
             BeatSplitProperty, GridMeasureProperty, BpmProperty, DurationSecondsProperty,
-            IsHorizontalViewProperty, TimelineProperty, AudioOffsetSecondsProperty);
+            IsHorizontalViewProperty, TimelineProperty, AudioOffsetSecondsProperty,
+            LoopStartPositionProperty, LoopEndPositionProperty, IsLoopEnabledProperty);
 
         // HorizontalZoom 이 여기 빠져 있어서, 가로 줌을 바꾸면 다시 그려지기만 하고
         // 컨트롤 크기는 그대로였다. 레인이 잘리거나 오른쪽에 빈 자리가 남았다.

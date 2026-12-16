@@ -104,6 +104,8 @@ public sealed class OggWaveformControl : TimelineControlBase
             context.DrawLine(CenterLinePen, new Point(center, 0), new Point(center, height));
         }
 
+        DrawLoopBand(context, waveformThickness, timelineLength, range);
+
         var maxAmplitude = (center - 8) * 0.58 * Math.Clamp(HorizontalZoom, 0.1, 4.0);
         var peaks = Peaks;
 
@@ -138,6 +140,7 @@ public sealed class OggWaveformControl : TimelineControlBase
         }
 
         DrawBeatGrid(context, waveformThickness, timelineLength, isHorizontal, range);
+        DrawLoopEdges(context, waveformThickness, timelineLength, range, withLabels: true);
     }
 
     protected override void RenderOverlay(DrawingContext context)

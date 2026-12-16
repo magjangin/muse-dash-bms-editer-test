@@ -196,6 +196,9 @@ public sealed partial class MainWindowViewModel
         if (notify)
             NotifySelectionChanged();
 
+        // 앞 문서의 반복 구간을 다음 문서에 남기지 않는다. 열기(notify: false)에서도 지운다.
+        ResetLoopRange();
+
         PullHeaderFromChart();
         if (notify)
             InvalidateTimeline();
