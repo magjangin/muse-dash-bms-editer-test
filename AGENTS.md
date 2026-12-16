@@ -32,6 +32,7 @@
 | [verification-and-workflow.md](docs/handover/verification-and-workflow.md) | 검증 현황, 문서 체크리스트, 무음 스위치, CI·점검 규칙 | 테스트·문서 동기화·점검 작업 전 |
 | [rationale.md](docs/handover/rationale.md) | 핵심 설계 의도 & Rationale (v0.1.8~v0.2.30) | 우회·구현 이유 확인 및 기존 동작 변경 전 |
 | [dead-ends.md](docs/handover/dead-ends.md) | 시도했다가 실패한 것들 (Dead Ends / 주의사항) | 새 접근 시도 및 코드 수정 전 (**필독**) |
+| [intuitive-ux-plan.md](docs/handover/intuitive-ux-plan.md) | 직관적인 개선 계획 (툴바 압축·보조 창 통폐합·컨텍스트 바·구간반복·역할 경계) | UI/UX 정리·구조 개선 작업 착수 전 |
 | [docs/README.md](docs/README.md) | 저장소 전체 문서 목차 (가이드·사양·이슈·계획서) | 기능별 상세 가이드·이슈 문서를 찾을 때 |
 | [code_explanation.md](docs/architecture/code_explanation.md) | 서비스·뷰모델·테스트 묶음 구조 표 | 새 서비스·뷰모델·테스트 추가 시 |
 | [known_issues.md](docs/issues/known_issues.md) | 알려진 이슈 및 버전·테스트 수 머리말 | 버전·테스트 수 갱신 및 버그 기록 시 |
