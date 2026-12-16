@@ -1,7 +1,7 @@
 # Muse Dash BMS Editor (AGENTS.md)
 
 *Muse Dash* (Unity 2021+ Il2Cpp, MelonLoader 모드 연동)용 `.bms` 차트(지상 `13`/공중 `14` 2채널)를 편집·다운믹스하는 독립 데스크톱 앱입니다.
-.NET 10.0, Avalonia UI 12.2.1, SkiaSharp(Windows x64) 기반이며 **현재 버전**: v0.2.30 (2026-12-16 `dotnet test -c Release` 테스트 709개 전부 통과, 빌드 경고 0개)입니다.
+.NET 10.0, Avalonia UI 12.2.1, SkiaSharp(Windows x64) 기반이며 **현재 버전**: v0.2.30 (2026-12-16 `dotnet test -c Release` 테스트 710개 전부 통과, 빌드 경고 0개)입니다.
 
 ## 핵심 불변 규칙 (Always-On Invariants)
 
@@ -14,7 +14,7 @@
 
 ## 빌드 · 테스트 · 실행
 
-* **테스트**: `dotnet test -c Release` (단위·헤드리스·일관성 테스트 709개; 푸즈 심화는 `BMS_FUZZ_ROUNDS=300000`)
+* **테스트**: `dotnet test -c Release` (단위·헤드리스·일관성 테스트 710개; 푸즈 심화는 `BMS_FUZZ_ROUNDS=300000`)
 * **1번 개인용 빌드**: [`build_personal.bat`](build_personal.bat) → `publish/personal/muse dash 1 bms editer 1.exe`
 * **2번 릴리즈용 빌드**: [`build_release.bat`](build_release.bat) → `publish/release/muse dash 1 bms editer 2.exe` + `note_icons/`
 * **전체 클린 패키징**: [`build_publish.bat`](build_publish.bat) (2번 릴리즈용 → 1번 개인용 순 클린 빌드)
