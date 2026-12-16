@@ -64,6 +64,12 @@
                 <MenuItem Header="재생 / 정지" Command="{Binding TogglePlaybackCommand}" InputGesture="Space" />
                 <MenuItem Header="재생" Command="{Binding PlayCommand}" />
                 <MenuItem Header="정지" Command="{Binding StopCommand}" />
+                <Separator />
+                <MenuItem Header="구간 반복 켜기/끄기" Command="{Binding ToggleLoopCommand}" InputGesture="L" />
+                <MenuItem Header="구간 시작(A)을 커서 자리로   [" Command="{Binding SetLoopStartAtCursorCommand}" />
+                <MenuItem Header="구간 끝(B)을 커서 자리로   ]" Command="{Binding SetLoopEndAtCursorCommand}" />
+                <MenuItem Header="선택한 노트의 마디를 구간으로" Command="{Binding LoopSelectedMeasuresCommand}" />
+                <MenuItem Header="구간 지우기" Command="{Binding ClearLoopCommand}" />
             </MenuItem>
             <MenuItem Header="미디어 (M)">
                 <MenuItem Header="OGG 열기..." Click="OnLoadOggClick" />
@@ -139,7 +145,10 @@
                         PlaybackPositionSeconds="{Binding PlaybackPositionSeconds}"
                         IsPlaybackCursorVisible="{Binding IsPlaybackCursorVisible}"
                         IsGridSyncFlashVisible="{Binding IsGridSyncFlashVisible}"
-                        IsHorizontalView="{Binding IsHorizontalView}" />
+                        IsHorizontalView="{Binding IsHorizontalView}"
+                        LoopStartPosition="{Binding LoopStartPosition}"
+                        LoopEndPosition="{Binding LoopEndPosition}"
+                        IsLoopEnabled="{Binding IsLoopEnabled}" />
                     <controls:NoteGridControl
                         x:Name="NoteGrid"
                         Lanes="{Binding Chart.Lanes}"
@@ -158,6 +167,9 @@
                         IsPlaybackCursorVisible="{Binding IsPlaybackCursorVisible}"
                         IsGridSyncFlashVisible="{Binding IsGridSyncFlashVisible}"
                         IsHorizontalView="{Binding IsHorizontalView}"
+                        LoopStartPosition="{Binding LoopStartPosition}"
+                        LoopEndPosition="{Binding LoopEndPosition}"
+                        IsLoopEnabled="{Binding IsLoopEnabled}"
                         Notes="{Binding Notes}"
                         IsCircleNoteShape="{Binding IsCircleNoteShape}"
                         HideUnusedLanes="{Binding HideUnusedLanes}"
@@ -327,6 +339,30 @@
                                       HorizontalContentAlignment="Center"
                                       Margin="0,4"
                                       ToolTip.Tip="체크 해제 시 BGM만 재생되고 채보 노트의 키음 소리를 끕니다" />
+                        <Border BorderBrush="DimGray" BorderThickness="1" CornerRadius="3" Padding="6" Margin="0,2,0,4">
+                            <StackPanel Spacing="4">
+                                <ToggleButton Content="{Binding LoopToggleText}" Focusable="False"
+                                              IsChecked="{Binding IsLoopEnabled}"
+                                              HorizontalAlignment="Stretch"
+                                              HorizontalContentAlignment="Center"
+                                              ToolTip.Tip="켜면 구간 끝(B)에 닿을 때마다 시작(A)으로 돌아가 다시 재생합니다 (L). 구간이 없으면 선택한 노트의 마디, 선택이 없으면 커서가 있는 마디를 반복합니다" />
+                                <TextBlock Text="{Binding LoopRangeText}" TextWrapping="Wrap" Opacity="0.85" />
+                                <StackPanel Orientation="Horizontal" Spacing="4">
+                                    <Button Content="A [" Focusable="False"
+                                            Command="{Binding SetLoopStartAtCursorCommand}"
+                                            ToolTip.Tip="재생 커서 자리를 구간 시작으로 정합니다 ([). 격자에 맞추기가 켜져 있으면 가까운 격자 칸에 붙습니다" />
+                                    <Button Content="B ]" Focusable="False"
+                                            Command="{Binding SetLoopEndAtCursorCommand}"
+                                            ToolTip.Tip="재생 커서 자리를 구간 끝으로 정합니다 (]). 재생 중에 누르면 바로 시작으로 돌아갑니다" />
+                                    <Button Content="선택 마디" Focusable="False"
+                                            Command="{Binding LoopSelectedMeasuresCommand}"
+                                            ToolTip.Tip="선택한 노트가 걸친 마디들을 통째로 구간으로 삼습니다" />
+                                    <Button Content="지우기" Focusable="False"
+                                            Command="{Binding ClearLoopCommand}"
+                                            ToolTip.Tip="구간을 지우고 반복을 끕니다" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
                         <CheckBox Content="재생바 따라가기" IsChecked="{Binding FollowPlaybackCursor}" />
                         <CheckBox Content="격자에 맞추기(G)" IsChecked="{Binding SnapToGrid}"
                                   ToolTip.Tip="끄면 클릭한 자리에 그대로 찍습니다 (잇단음 등)" />

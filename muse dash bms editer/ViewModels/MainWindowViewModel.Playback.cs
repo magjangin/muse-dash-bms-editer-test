@@ -17,6 +17,13 @@ public sealed partial class MainWindowViewModel
             return;
         }
 
+        // 구간 반복이 켜져 있으면 커서가 구간 안일 때만 그 자리에서, 밖이면 구간 시작(A)에서 튼다.
+        if (TryGetLoopSeconds(out var loopStart, out var loopEnd))
+        {
+            PlayFrom(LoopPlayStart(IsPlaybackCursorVisible ? PlaybackPositionSeconds : loopStart, loopStart, loopEnd));
+            return;
+        }
+
         PlayFrom(ResolvePlayStartSeconds());
     }
 
@@ -107,6 +114,18 @@ public sealed partial class MainWindowViewModel
         return true;
     }
 
+    // 테스트가 재생 타이머 한 틱을 직접 돌린다. (DispatcherTimer 는 헤드리스 xUnit 에서 돌지 않는다)
+    internal void RefreshPlaybackPosition() => UpdatePlaybackPosition();
+
+    // 테스트가 파일 없이 무음 음원을 붙인다. LoadOggAsync 는 진짜 OGG 파일을 풀어야 해서 길이를 마음대로 못 정한다.
+    internal void UseAudioForTest(OggAudioData data)
+    {
+        StopPlayback(resetCursor: true);
+        _audioPlayer?.Dispose();
+        _audioPlayer = new OggAudioPlayer(data);
+        OggDurationSeconds = data.DurationSeconds;
+    }
+
     // 장치를 여는 데 걸리는 시간(블루투스는 1초 안팎)보다 넉넉하게 잡는다.
     private readonly StallDetector _playbackStall = new(thresholdMilliseconds: 3000);
 
@@ -135,6 +154,19 @@ public sealed partial class MainWindowViewModel
             StopPlayback(resetCursor: false);
             UserMessageRequested?.Invoke(
                 "오디오 장치가 응답하지 않아 재생을 멈췄습니다.\n\n헤드셋·스피커 연결을 확인한 뒤 다시 재생하십시오. 커서는 멈춘 자리에 그대로 있습니다.");
+            return;
+        }
+
+        // 구간 끝(B)에 닿았으면 커서를 B 너머로 옮기지 않고 시작(A)으로 되돌린다.
+        // B 바로 앞까지의 키음은 먼저 울린다. A 의 키음은 PlayFrom 뒤 첫 틱이 [A, 지금) 으로 울린다.
+        if (TryGetLoopSeconds(out var loopStart, out var loopEnd)
+            && ShouldWrapLoop(_playbackStartSeconds, currentSec, loopStart, loopEnd))
+        {
+            var (tailFrom, tailTo) = KeySoundWindow(_lastPlaybackPositionSeconds, loopEnd);
+            if (tailTo > tailFrom)
+                PlayNotesInTimeRange(tailFrom + AudioOffsetSeconds, tailTo + AudioOffsetSeconds);
+
+            PlayFrom(loopStart);
             return;
         }
 

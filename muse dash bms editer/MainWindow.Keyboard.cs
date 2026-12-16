@@ -228,6 +228,19 @@ public partial class MainWindow
                 case Key.E:
                     vm.IsEditMode = !vm.IsEditMode;
                     return true;
+
+                // 구간 반복(A-B). [ 시작 · ] 끝 · L 켜기/끄기.
+                case Key.L:
+                    vm.ToggleLoopCommand.Execute(null);
+                    return true;
+
+                case Key.OemOpenBrackets:
+                    vm.SetLoopStartAtCursorCommand.Execute(null);
+                    return true;
+
+                case Key.OemCloseBrackets:
+                    vm.SetLoopEndAtCursorCommand.Execute(null);
+                    return true;
             }
 
             // 숫자 키로 격자 분할을 바꾼다. 잇단음 구간을 오갈 때 패널까지 손이 가지 않게 한다.

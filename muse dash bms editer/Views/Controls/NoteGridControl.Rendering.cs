@@ -45,6 +45,9 @@ public sealed partial class NoteGridControl
                 thicknessOffset += laneThickness;
         }
 
+        var crossThickness = isHorizontal ? totalHeight : totalWidth;
+        DrawLoopBand(context, crossThickness, timelineLength, range);
+
         foreach (var line in EnumerateGridLines(timelineLength, range))
         {
             var pen = line.Kind switch
@@ -63,6 +66,9 @@ public sealed partial class NoteGridControl
                 context.DrawLine(pen, new Point(0, line.Position), new Point(totalWidth, line.Position));
             }
         }
+
+        // 글자는 파형 쪽에만 둔다. 격자에 두면 첫 레인의 노트를 가린다.
+        DrawLoopEdges(context, crossThickness, timelineLength, range, withLabels: false);
 
         // 래인 번호(채널 번호) 텍스트 그리기
         for (var i = 0; i < lanes.Count; i++)
