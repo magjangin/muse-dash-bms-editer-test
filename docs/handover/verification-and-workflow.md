@@ -4,7 +4,7 @@
 
 ## 검증 현황 & 문서 점검 체크리스트
 
-* **현재 버전**: v0.2.30 (`.csproj` 의 `Version`). **테스트 676개 전부 통과** (2026-12-15, Avalonia 12.2.1, `dotnet test -c Release`). 빌드 경고 0개.
+* **현재 버전**: v0.2.30 (`.csproj` 의 `Version`). **테스트 709개 전부 통과** (2026-12-16, Avalonia 12.2.1, `dotnet test -c Release`). 빌드 경고 0개.
   v0.2.6(`32150e2`)에서 0306 배율을 넣다가 `ScaleByKind["0112"]`(38/30)가 같이 지워져 `NoteIconTests.가로로_넓은_0112와_꼬리_달린_0106만_키운다`가 계속 실패했었다. 2026-12-10에 복구했다(포크 `muse dash 2 bms editer`와 [`docs/plans/note_circle_icon.md`](../plans/note_circle_icon.md)에는 남아 있었다).
   일부 "실제 차트" 테스트는 개발 PC 의 게임 폴더를 읽고, 없으면 통과로 끝납니다.
 * **문서를 고칠 때 같이 볼 곳**: 새 서비스/뷰모델을 추가하면 [`docs/architecture/code_explanation.md`](../architecture/code_explanation.md) 의 표와 테스트 묶음 표,

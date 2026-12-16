@@ -330,6 +330,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         _timeline = null;
         _sortedNoteSecondsCache = null;
         OnPropertyChanged(nameof(Timeline));
+        // 구간 길이(초)는 BPM·변속에 따라 바뀐다. 구간 자체는 마디 위치라 그대로다.
+        OnPropertyChanged(nameof(LoopRangeText));
         UpdateGridFitAdvice();
         UpdateNotesPastAudio();
     }
