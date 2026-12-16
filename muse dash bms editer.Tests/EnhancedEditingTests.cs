@@ -135,20 +135,7 @@ public sealed class EnhancedEditingTests
         Assert.Equal("01", vm.HoldLinks[0].Head.WavKey);
         Assert.Equal("02", vm.HoldLinks[0].Tail.WavKey);
 
-        // 짝 확장 명령: 시작만 선택해도 끝까지 선택 확장
-        vm.SyncHoldPairEditing = false;
-        vm.SetNoteSelection(new[] { vm.HoldLinks[0].Head });
-        vm.ExpandSelectionToHoldPartnersCommand.Execute(null);
-        Assert.Equal(2, vm.SelectedNotes.Count);
-
-        // 홀드 짝 함께 편집 ON -> 시작만 선택해도 끝까지 함께 선택되고 함께 삭제됨
-        vm.ClearNoteSelection();
-        vm.SyncHoldPairEditing = true;
-        vm.SelectNotesCommand.Execute(new NoteSelectionArgs(new[] { vm.HoldLinks[0].Head }));
-        Assert.Equal(2, vm.SelectedNotes.Count);
-
-        vm.DeleteSelectedNotesCommand.Execute(null);
-        Assert.Empty(vm.Chart.Notes);
+        // 짝 검사 결과만 확인한다. 몸통 클릭 시 시작·끝 자동 선택은 격자 컨트롤이 맡는다.
     }
 
     [Fact]

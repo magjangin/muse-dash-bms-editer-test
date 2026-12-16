@@ -40,9 +40,6 @@ public sealed partial class MainWindowViewModel
 
     public bool IsHoldNote(BmsNote note) => _holdNotes.Contains(note);
 
-    // 켜면 홀드 한쪽을 선택·삭제할 때 짝지어진 다른 쪽 노트도 함께 처리한다.
-    [ObservableProperty] private bool _syncHoldPairEditing;
-
     internal IReadOnlyList<BmsNote> GetHoldPartners(BmsNote note)
     {
         if (HoldLinks.Count == 0)
@@ -58,29 +55,6 @@ public sealed partial class MainWindowViewModel
         }
 
         return partners is null ? Array.Empty<BmsNote>() : partners;
-    }
-
-    [RelayCommand]
-    private void ExpandSelectionToHoldPartners()
-    {
-        if (_selectedNotes.Count == 0 || HoldLinks.Count == 0)
-            return;
-
-        var added = 0;
-        foreach (var note in _selectedNotes.ToArray())
-        {
-            foreach (var partner in GetHoldPartners(note))
-            {
-                if (_selectedNotes.Add(partner))
-                    added++;
-            }
-        }
-
-        if (added > 0)
-        {
-            NotifySelectionChanged();
-            DocumentNotice = $"홀드 짝 노트 {added}개를 선택에 추가했습니다.";
-        }
     }
 
     // 검사기 목록에서 고른 항목. 고르면 그 노트를 선택해 격자를 그 자리로 옮긴다.
