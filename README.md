@@ -1,3 +1,5 @@
+[한국어](README.md) · [English](README.en.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
+
 # 🎵 Muse Dash BMS Editer
 
 **뮤즈 대시(Muse Dash) 커스텀 채보를 BMS 파일로 만들기 위한 전용 에디터입니다.**
