@@ -1,3 +1,5 @@
+[한국어](usability_review.md) · [English](usability_review.en.md) · [日本語](usability_review.ja.md) · [简体中文](usability_review.zh-CN.md)
+
 # 🧭 실사용 점검 — 쓰다가 걸리는 것들 (2026-09-24)
 
 > [!NOTE]

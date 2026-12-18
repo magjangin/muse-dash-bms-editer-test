@@ -1,3 +1,5 @@
+[한국어](release_checklist.md) · [English](release_checklist.en.md) · [日本語](release_checklist.ja.md) · [简体中文](release_checklist.zh-CN.md)
+
 # ✅ 게임에 넣기 전 점검표
 
 > [!NOTE]

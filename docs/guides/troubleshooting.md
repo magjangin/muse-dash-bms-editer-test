@@ -1,3 +1,5 @@
+[한국어](troubleshooting.md) · [English](troubleshooting.en.md) · [日本語](troubleshooting.ja.md) · [简体中文](troubleshooting.zh-CN.md)
+
 # 🧯 문제 해결 — 증상으로 찾기
 
 > [!NOTE]

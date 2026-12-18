@@ -1,3 +1,5 @@
+[한국어](bpm_sync_principles.md) · [English](bpm_sync_principles.en.md) · [日本語](bpm_sync_principles.ja.md) · [简体中文](bpm_sync_principles.zh-CN.md)
+
 # BPM 설정에 따른 격자 · 파형 동기화 원리 (BPM & Grid Sync Principles)
 
 이 문서는 BPM 을 바꾸거나 곡 도중에 BPM · 박자가 바뀔 때, 오디오 파형과 마디 격자선 · 노트가 화면에서 어떻게 맞물리는지 설명합니다.

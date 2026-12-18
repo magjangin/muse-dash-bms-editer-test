@@ -1,3 +1,5 @@
+[한국어](video_ogg_principles.md) · [English](video_ogg_principles.en.md) · [日本語](video_ogg_principles.ja.md) · [简体中文](video_ogg_principles.zh-CN.md)
+
 # BMS Editor - 비디오 및 OGG 오디오 처리 원리 (Video & OGG Audio Principles)
 
 이 문서는 BMS 에디터에서 배경 비디오(BGA) 프리뷰를 렌더링하고, OGG 오디오를 지연 없이 로우 레벨에서 재생 및 시각화하는 핵심 기술 원리를 설명합니다.

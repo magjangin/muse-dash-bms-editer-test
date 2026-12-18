@@ -1,3 +1,5 @@
+[한국어](known_issues.md) · [English](known_issues.en.md) · [日本語](known_issues.ja.md) · [简体中文](known_issues.zh-CN.md)
+
 # BMS Editor - 확인이 필요한 알려진 문제 (Known Issues)
 
 이 문서는 코드를 훑어 찾아낸 **의심 동작과 확정 버그**를 모아둔 것입니다.

@@ -1,3 +1,5 @@
+[한국어](grid_specification.md) · [English](grid_specification.en.md) · [日本語](grid_specification.ja.md) · [简体中文](grid_specification.zh-CN.md)
+
 # 격자 분할 명세서 (Grid Split Specification)
 
 이 문서는 마디(Measure) 안을 몇 칸으로 나누고, 그 칸을 어떻게 그리고, 클릭한 자리를 어느 칸에 붙이는지를 정의합니다.

@@ -1,4 +1,6 @@
-﻿# 뮤즈 대시 (Muse Dash) BMS 작성 및 연동 가이드
+[한국어](muse_dash.md) · [English](muse_dash.en.md) · [日本語](muse_dash.ja.md) · [简体中文](muse_dash.zh-CN.md)
+
+# 뮤즈 대시 (Muse Dash) BMS 작성 및 연동 가이드
 
 이 문서는 실제 모드 프로젝트 `H:\source\repos\muse dash test`의 `muse dash test/Bms/BmsParser.cs`, `BmsNoteMatcher.cs`, `BmsWavParser.cs` 구현 사양을 바탕으로, **뮤즈 대시에 주입할 커스텀 BMS 채보 작성 규칙**을 안내합니다.
 

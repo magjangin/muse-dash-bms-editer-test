@@ -1,4 +1,6 @@
-﻿# 식스타 게이트: 스타트레일 (sxtg2) BMS 작성 및 연동 가이드
+[한국어](sixtar_gate_startrail.md) · [English](sixtar_gate_startrail.en.md) · [日本語](sixtar_gate_startrail.ja.md) · [简体中文](sixtar_gate_startrail.zh-CN.md)
+
+# 식스타 게이트: 스타트레일 (sxtg2) BMS 작성 및 연동 가이드
 
 이 문서는 실제 모드 프로젝트 `H:\source\repos\sxtg2`의 `sxtg2-mod/Loaders/BmsParser.cs` 및 `02-systems/LANE_EXTRACTION.md` 구현 사양을 바탕으로, **BMS Editer에서 스타트레일 커스텀 차트를 작성하는 규칙**을 안내합니다.
 
