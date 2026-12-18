@@ -1,4 +1,4 @@
-[한국어](editor_manual.md) · [English](editor_manual.en.md) · [日本語](editor_manual.ja.md) · [简体中文](editor_manual.zh-CN.md)
+[한국어](editor_manual.md) · [English](../../docs-en/guides/editor_manual.md) · [日本語](../../docs-ja/guides/editor_manual.md) · [简体中文](../../docs-zh-CN/guides/editor_manual.md)
 
 # 📖 사용 설명서 — 화면과 조작 한눈에
 

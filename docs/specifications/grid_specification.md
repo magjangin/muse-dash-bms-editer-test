@@ -1,4 +1,4 @@
-[한국어](grid_specification.md) · [English](grid_specification.en.md) · [日本語](grid_specification.ja.md) · [简体中文](grid_specification.zh-CN.md)
+[한국어](grid_specification.md) · [English](../../docs-en/specifications/grid_specification.md) · [日本語](../../docs-ja/specifications/grid_specification.md) · [简体中文](../../docs-zh-CN/specifications/grid_specification.md)
 
 # 격자 분할 명세서 (Grid Split Specification)
 

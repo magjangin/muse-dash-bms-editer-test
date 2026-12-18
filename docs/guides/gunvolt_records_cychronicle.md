@@ -1,4 +1,4 @@
-[한국어](gunvolt_records_cychronicle.md) · [English](gunvolt_records_cychronicle.en.md) · [日本語](gunvolt_records_cychronicle.ja.md) · [简体中文](gunvolt_records_cychronicle.zh-CN.md)
+[한국어](gunvolt_records_cychronicle.md) · [English](../../docs-en/guides/gunvolt_records_cychronicle.md) · [日本語](../../docs-ja/guides/gunvolt_records_cychronicle.md) · [简体中文](../../docs-zh-CN/guides/gunvolt_records_cychronicle.md)
 
 # 건볼트 레코즈 사이크로니클 (GRC2) BMS 작성 및 연동 가이드
 
