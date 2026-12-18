@@ -1,3 +1,5 @@
+[한국어](note_circle_icon.md) · [English](note_circle_icon.en.md) · [日本語](note_circle_icon.ja.md) · [简体中文](note_circle_icon.zh-CN.md)
+
 # 🟢 노트 동그라미 안에 이미지 넣기 — 되는지와 크기
 
 > [!NOTE]

@@ -1,3 +1,5 @@
+[한국어](muse_dash_specialization.md) · [English](muse_dash_specialization.en.md) · [日本語](muse_dash_specialization.ja.md) · [简体中文](muse_dash_specialization.zh-CN.md)
+
 # 🗺️ 뮤즈 대시 전용화 계획
 
 > [!NOTE]

@@ -1,3 +1,5 @@
+[한국어](code_explanation.md) · [English](code_explanation.en.md) · [日本語](code_explanation.ja.md) · [简体中文](code_explanation.zh-CN.md)
+
 # 코드 설명서 (Code Explanation)
 
 이 문서는 에디터를 이루는 소스 파일 하나하나의 역할과, 파일들 사이로 데이터가 어떻게 흐르는지를 설명합니다.
