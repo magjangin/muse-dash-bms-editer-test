@@ -1,4 +1,4 @@
-[한국어](keyboard_bms_downmix.md) · [English](keyboard_bms_downmix.en.md) · [日本語](keyboard_bms_downmix.ja.md) · [简体中文](keyboard_bms_downmix.zh-CN.md)
+[한국어](keyboard_bms_downmix.md) · [English](../../docs-en/guides/keyboard_bms_downmix.md) · [日本語](../../docs-ja/guides/keyboard_bms_downmix.md) · [简体中文](../../docs-zh-CN/guides/keyboard_bms_downmix.md)
 
 # 🎹 건반 BMS → 뮤즈 대시 2레인 가져오기 (다운믹스)
 

@@ -1,4 +1,4 @@
-[한국어](known_issues.md) · [English](known_issues.en.md) · [日本語](known_issues.ja.md) · [简体中文](known_issues.zh-CN.md)
+[한국어](known_issues.md) · [English](../../docs-en/issues/known_issues.md) · [日本語](../../docs-ja/issues/known_issues.md) · [简体中文](../../docs-zh-CN/issues/known_issues.md)
 
 # BMS Editor - 확인이 필요한 알려진 문제 (Known Issues)
 

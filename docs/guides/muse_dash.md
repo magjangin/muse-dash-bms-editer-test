@@ -1,4 +1,4 @@
-[한국어](muse_dash.md) · [English](muse_dash.en.md) · [日本語](muse_dash.ja.md) · [简体中文](muse_dash.zh-CN.md)
+[한국어](muse_dash.md) · [English](../../docs-en/guides/muse_dash.md) · [日本語](../../docs-ja/guides/muse_dash.md) · [简体中文](../../docs-zh-CN/guides/muse_dash.md)
 
 # 뮤즈 대시 (Muse Dash) BMS 작성 및 연동 가이드
 

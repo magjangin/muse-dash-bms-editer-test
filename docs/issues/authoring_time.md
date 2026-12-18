@@ -1,4 +1,4 @@
-[한국어](authoring_time.md) · [English](authoring_time.en.md) · [日本語](authoring_time.ja.md) · [简体中文](authoring_time.zh-CN.md)
+[한국어](authoring_time.md) · [English](../../docs-en/issues/authoring_time.md) · [日本語](../../docs-ja/issues/authoring_time.md) · [简体中文](../../docs-zh-CN/issues/authoring_time.md)
 
 # ⏱️ 채보 작성 시간 — 경고와 개선 과제
 

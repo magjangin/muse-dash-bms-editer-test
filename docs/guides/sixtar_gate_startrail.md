@@ -1,4 +1,4 @@
-[한국어](sixtar_gate_startrail.md) · [English](sixtar_gate_startrail.en.md) · [日本語](sixtar_gate_startrail.ja.md) · [简体中文](sixtar_gate_startrail.zh-CN.md)
+[한국어](sixtar_gate_startrail.md) · [English](../../docs-en/guides/sixtar_gate_startrail.md) · [日本語](../../docs-ja/guides/sixtar_gate_startrail.md) · [简体中文](../../docs-zh-CN/guides/sixtar_gate_startrail.md)
 
 # 식스타 게이트: 스타트레일 (sxtg2) BMS 작성 및 연동 가이드
 

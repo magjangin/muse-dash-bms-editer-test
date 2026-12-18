@@ -1,4 +1,4 @@
-[한국어](bpm_sync_principles.md) · [English](bpm_sync_principles.en.md) · [日本語](bpm_sync_principles.ja.md) · [简体中文](bpm_sync_principles.zh-CN.md)
+[한국어](bpm_sync_principles.md) · [English](../../docs-en/architecture/bpm_sync_principles.md) · [日本語](../../docs-ja/architecture/bpm_sync_principles.md) · [简体中文](../../docs-zh-CN/architecture/bpm_sync_principles.md)
 
 # BPM 설정에 따른 격자 · 파형 동기화 원리 (BPM & Grid Sync Principles)
 

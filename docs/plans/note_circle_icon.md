@@ -1,4 +1,4 @@
-[한국어](note_circle_icon.md) · [English](note_circle_icon.en.md) · [日本語](note_circle_icon.ja.md) · [简体中文](note_circle_icon.zh-CN.md)
+[한국어](note_circle_icon.md) · [English](../../docs-en/plans/note_circle_icon.md) · [日本語](../../docs-ja/plans/note_circle_icon.md) · [简体中文](../../docs-zh-CN/plans/note_circle_icon.md)
 
 # 🟢 노트 동그라미 안에 이미지 넣기 — 되는지와 크기
 

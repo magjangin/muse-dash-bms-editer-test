@@ -1,4 +1,4 @@
-[한국어](sixtar_gate_stargazer.md) · [English](sixtar_gate_stargazer.en.md) · [日本語](sixtar_gate_stargazer.ja.md) · [简体中文](sixtar_gate_stargazer.zh-CN.md)
+[한국어](sixtar_gate_stargazer.md) · [English](../../docs-en/guides/sixtar_gate_stargazer.md) · [日本語](../../docs-ja/guides/sixtar_gate_stargazer.md) · [简体中文](../../docs-zh-CN/guides/sixtar_gate_stargazer.md)
 
 # 식스타 게이트: 스타게이저 (STARGAZER) BMS 작성 및 연동 가이드
 

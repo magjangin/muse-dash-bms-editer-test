@@ -1,4 +1,4 @@
-[한국어](code_explanation.md) · [English](code_explanation.en.md) · [日本語](code_explanation.ja.md) · [简体中文](code_explanation.zh-CN.md)
+[한국어](code_explanation.md) · [English](../../docs-en/architecture/code_explanation.md) · [日本語](../../docs-ja/architecture/code_explanation.md) · [简体中文](../../docs-zh-CN/architecture/code_explanation.md)
 
 # 코드 설명서 (Code Explanation)
 

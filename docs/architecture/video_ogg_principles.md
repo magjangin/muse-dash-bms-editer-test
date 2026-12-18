@@ -1,4 +1,4 @@
-[한국어](video_ogg_principles.md) · [English](video_ogg_principles.en.md) · [日本語](video_ogg_principles.ja.md) · [简体中文](video_ogg_principles.zh-CN.md)
+[한국어](video_ogg_principles.md) · [English](../../docs-en/architecture/video_ogg_principles.md) · [日本語](../../docs-ja/architecture/video_ogg_principles.md) · [简体中文](../../docs-zh-CN/architecture/video_ogg_principles.md)
 
 # BMS Editor - 비디오 및 OGG 오디오 처리 원리 (Video & OGG Audio Principles)
 

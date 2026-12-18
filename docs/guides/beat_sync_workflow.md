@@ -1,4 +1,4 @@
-[한국어](beat_sync_workflow.md) · [English](beat_sync_workflow.en.md) · [日本語](beat_sync_workflow.ja.md) · [简体中文](beat_sync_workflow.zh-CN.md)
+[한국어](beat_sync_workflow.md) · [English](../../docs-en/guides/beat_sync_workflow.md) · [日本語](../../docs-ja/guides/beat_sync_workflow.md) · [简体中文](../../docs-zh-CN/guides/beat_sync_workflow.md)
 
 # 박자 맞추기 작업 가이드 (파형 · BPM · 재생 배속)
 

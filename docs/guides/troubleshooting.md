@@ -1,4 +1,4 @@
-[한국어](troubleshooting.md) · [English](troubleshooting.en.md) · [日本語](troubleshooting.ja.md) · [简体中文](troubleshooting.zh-CN.md)
+[한국어](troubleshooting.md) · [English](../../docs-en/guides/troubleshooting.md) · [日本語](../../docs-ja/guides/troubleshooting.md) · [简体中文](../../docs-zh-CN/guides/troubleshooting.md)
 
 # 🧯 문제 해결 — 증상으로 찾기
 

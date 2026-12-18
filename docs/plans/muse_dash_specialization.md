@@ -1,4 +1,4 @@
-[한국어](muse_dash_specialization.md) · [English](muse_dash_specialization.en.md) · [日本語](muse_dash_specialization.ja.md) · [简体中文](muse_dash_specialization.zh-CN.md)
+[한국어](muse_dash_specialization.md) · [English](../../docs-en/plans/muse_dash_specialization.md) · [日本語](../../docs-ja/plans/muse_dash_specialization.md) · [简体中文](../../docs-zh-CN/plans/muse_dash_specialization.md)
 
 # 🗺️ 뮤즈 대시 전용화 계획
 
