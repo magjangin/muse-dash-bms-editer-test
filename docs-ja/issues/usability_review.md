@@ -175,7 +175,7 @@
   ヘッドレスウィンドウで ✏️ をクリックして `Space` を送り確認しました — `IsEditMode` が `True → False` に戻りました。
 * **なぜ問題か** — `Space` は最もよく押すキーです。✏️ をオンにして `Space` で聴いてみようとした瞬間編集モードが切れ、
   「横ビューにする」の後なら画面が裏返り、**開く**の後ならファイルダイアログがまた開きます。何が起きるか予測できません。
-* **修正方針** — [`MainWindow.OnKeyDown`](../../muse%20dash%20bms%20editer/MainWindow.axaml.cs) はバブリングなのでボタンが先に食べます。
+* **修正方針** — [`MainWindow.OnKeyDown`](../../muse%20dash%20bms%20editer/Views/MainWindow.axaml.cs) はバブリングなのでボタンが先に食べます。
   ウィンドウに**トンネル段階の `KeyDown` ハンドラ**を付け、テキスト欄以外なら `Space` を無条件で再生/停止として受けてください。
   あるいはツールバー・パネルの `Button` · `ToggleButton` · `CheckBox` に `Focusable="False"` を付けてください（マウス専用コントロールです）。
   ヘッドレステストで防ぎやすいです — 今回書いた確認コードがそのままテストになります。
@@ -183,7 +183,7 @@
 
 ### U-2. ブラシを選んだ後に矢印キーがブラシを変えてしまう
 
-* **いま** — [`OnKeyDown`](../../muse%20dash%20bms%20editer/MainWindow.axaml.cs) はフォーカスが `ListBox` 内にあると矢印キー · `Delete` をそちらに流します。
+* **いま** — [`OnKeyDown`](../../muse%20dash%20bms%20editer/Views/MainWindow.axaml.cs) はフォーカスが `ListBox` 内にあると矢印キー · `Delete` をそちらに流します。
   右パネルのキー音一覧も `ListBox` なので、ブラシを選んだ直後の矢印キーは**一覧を上下に移動＝ブラシを切り替えます。** 🎨 パレットも同じです。
 * **なぜ問題か** — 「ブラシ選択 → ノーツ選択 → 矢印キーで移動」はよくある手順ですが、途中の段階でブラシが静かに変わります。
   次に置くノーツが**別の種類**になり、画面からは分かりません（種類はファイル名にしかないため）。
@@ -192,7 +192,7 @@
 
 ### U-3. テキスト欄にカーソルがあると `Ctrl+S` が効かない
 
-* **いま** — [`OnKeyDown`](../../muse%20dash%20bms%20editer/MainWindow.axaml.cs) はフォーカスが `TextBox` 内だと **`Ctrl` の組み合わせまで全部**スキップします。
+* **いま** — [`OnKeyDown`](../../muse%20dash%20bms%20editer/Views/MainWindow.axaml.cs) はフォーカスが `TextBox` 内だと **`Ctrl` の組み合わせまで全部**スキップします。
   曲名・アーティスト・レベル欄と **BPM · 小節数などの数値欄**（中に `TextBox` がある）がすべて該当します。
 * **なぜ問題か** — 「BPM を直してすぐ `Ctrl+S`」が**何もしないのに通知もありません。** 保存されたと思い込みやすいです。
 * **修正方針** — `Ctrl+S` · `Ctrl+Shift+S` · `Ctrl+O` · `Ctrl+N` は `TextBox` 判定の**前で**処理してください。
@@ -201,7 +201,7 @@
 
 ### U-4. 再生中にどこを押しても止まる
 
-* **いま** — [`OnWindowPointerPressedTunnel`](../../muse%20dash%20bms%20editer/MainWindow.axaml.cs) がウィンドウ全体のクリックをトンネル段階で横取りし
+* **いま** — [`OnWindowPointerPressedTunnel`](../../muse%20dash%20bms%20editer/Views/MainWindow.axaml.cs) がウィンドウ全体のクリックをトンネル段階で横取りし
   再生中なら**無条件で**止めます。スクロールバー・スライダー・メニュー・一覧を押しても止まります。
 * **なぜ問題か** — 聴きながらスクロールバーで先を見たり、倍速・オフセットを聴きながら調整したりできません。
   [タイミング合わせガイド](../guides/beat_sync_workflow.md)が「倍速が先、再生は後」というコツをわざわざ書かなければならなかった理由です。
@@ -266,7 +266,7 @@
 
 ### U-11. 名前に書かれたショートカットキー (G) (D) がない
 
-* **いま** — [MainWindow.axaml](../../muse%20dash%20bms%20editer/MainWindow.axaml) のチェックボックス名に `(G)` `(D)` が付いていますが `HandleEditorKey` にそのキーがありません。
+* **いま** — [MainWindow.axaml](../../muse%20dash%20bms%20editer/Views/MainWindow.axaml) のチェックボックス名に `(G)` `(D)` が付いていますが `HandleEditorKey` にそのキーがありません。
   ✏️ 編集/選択モードを行き来するキーもありません。
 * **なぜ問題か** — 書いてあるので押してみることになり、効かないと「フォーカスの問題か」と迷います（U-1 · U-2 と混ざってさらに混乱）。
   ✏️ は一番よく切り替えるスイッチなのに毎回マウスで押さねばならず、押せば U-1 が付いてきます。
@@ -275,7 +275,7 @@
 ### U-12. 中ボタンスクラブがオフセット分だけずれる
 
 * **いま** — 波形スクラブは [`AudioSecondsAtRatio`](../../muse%20dash%20bms%20editer/Views/Controls/TimelineControlBase.cs) でオフセットを引くのに、
-  グリッド上のドラッグ（[`ScrubFromEditorSurface`](../../muse%20dash%20bms%20editer/MainWindow.axaml.cs)）と**再生バー追従**はオフセットを引きません。
+  グリッド上のドラッグ（[`ScrubFromEditorSurface`](../../muse%20dash%20bms%20editer/Views/MainWindow.axaml.cs)）と**再生バー追従**はオフセットを引きません。
   タイムライン長公式（`GetTimelineLength`）も `TimelineControlBase.GetTimelineHeight` と**同じ式を別にもう 1 つ**持っています。
 * **なぜ問題か** — オフセット +50ms ならカーソルがマウスから数十ピクセル離れた位置に止まります。オフセットを測っている最中に一番よく使う操作なのでなおさら気になります。
 * **修正方針** — 両方ともコントロールの規則（`AudioRatio` / `AudioSecondsAtRatio`）を使うようにし、長さ公式は 1 か所にまとめてください。
@@ -317,7 +317,7 @@
 
 | 何が | どこ | 修正方針 |
 |:---|:---|:---|
-| 右パネル **[キー音追加]** は 1 回 1 個 · `.wav` のみ選択可（🎨 パレットは複数可 · OGG キー音も再生は可能） | [`MainWindow.OnAddWavClick`](../../muse%20dash%20bms%20editer/MainWindow.axaml.cs) | `AllowMultiple = true`、フィルターに `*.ogg` |
+| 右パネル **[キー音追加]** は 1 回 1 個 · `.wav` のみ選択可（🎨 パレットは複数可 · OGG キー音も再生は可能） | [`MainWindow.OnAddWavClick`](../../muse%20dash%20bms%20editer/Views/MainWindow.axaml.cs) | `AllowMultiple = true`、フィルターに `*.ogg` |
 | ✅ ~~📊 統計 · 🎛️ コントロールパネルが `Esc` で閉じない~~（`10d0e0e` で両ウィンドウに `OnKeyDown` 追加） | `NoteStatsWindow` · `ControlPanelWindow` | — |
 | 同じマスに**同じキー音で**もう一度置いても履歴が積まれ `*` が付く | [`PlaceNote`](../../muse%20dash%20bms%20editer/ViewModels/MainWindowViewModel.Editing.cs) | キー音が同じなら音だけ鳴らして記録しない |
 | 🧰 検索ウィンドウの小節範囲が `0〜999` — パーサーは 4 桁小節も読む | [`NoteSearchWindow.axaml`](../../muse%20dash%20bms%20editer/Views/NoteSearchWindow.axaml) | 最大値を `MeasureCount` に合わせる |
@@ -362,7 +362,7 @@
 1. **🛡️ S-3 · S-1 · S-2 を一塊で** — 自動保存フォルダを作り、例外ハンドラがその関数で非常保存し、ログもそこへ書きます。1〜2 日。**これ 1 つで 4 時間の作業を守ります。**
 2. **🛡️ S-8 · S-5** — どちらも小さく、「静かに消える」ケースを防ぎます。S-8 はドキュメントがテキストエディタを勧める限り必須です。
 3. **🛡️ S-7 · S-4** — S-1 を入れたなら S-7 をすぐ後ろに（誤った非常保存を防止）。
-4. **U-1 · U-2 · U-3** をまとめて — 3 つとも「キーが見当違いの場所に行く」で [`MainWindow.axaml.cs`](../../muse%20dash%20bms%20editer/MainWindow.axaml.cs) 1 ファイルです。ヘッドレステストでも防ぎやすいです。
+4. **U-1 · U-2 · U-3** をまとめて — 3 つとも「キーが見当違いの場所に行く」で [`MainWindow.axaml.cs`](../../muse%20dash%20bms%20editer/Views/MainWindow.axaml.cs) 1 ファイルです。ヘッドレステストでも防ぎやすいです。
 5. **U-4 · U-5 · U-7 · U-16** — 再生周り。同じく小さく、毎日引っかかります。
 6. **U-6 · U-13 · U-9** — ファイルオープンとキー音ファイル周り。
 7. **U-8 · U-10 · U-11** — すでにあるコードを繋ぐかキーを割り当てるだけなので対費用効果が最も高いです。

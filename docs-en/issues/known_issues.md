@@ -238,7 +238,7 @@ Things to consider together: multi-selection (multiple lanes at once), 1P/2P gro
 
 The **Add Keysound** file picker in the right panel and 🎨 Palette accepts `*.wav` and `*.ogg`
 (OGG support was added to Palette in `3460d95`). However, dropping files onto the window
-([MainWindow.Desktop.cs](../../muse%20dash%20bms%20editer/MainWindow.Desktop.cs)) opens `.ogg` as **background audio**,
+([MainWindow.Desktop.cs](../../muse%20dash%20bms%20editer/Views/MainWindow.Desktop.cs)) opens `.ogg` as **background audio**,
 and only accepts `.wav` as keysounds.
 
 **How to verify**: Drag and drop one OGG keysound file onto the window. Instead of the keysound table, the background song changes.

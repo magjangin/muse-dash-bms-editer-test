@@ -238,7 +238,7 @@
 
 右侧面板和 🎨 调色板中的**添加键音**文件选择器支持 `*.wav` 和 `*.ogg`
 （调色板侧是在 `3460d95` 加入 OGG 的）。但向窗口拖放文件
-（[MainWindow.Desktop.cs](../../muse%20dash%20bms%20editer/MainWindow.Desktop.cs)）会把 `.ogg` 当作**背景音频**打开，
+（[MainWindow.Desktop.cs](../../muse%20dash%20bms%20editer/Views/MainWindow.Desktop.cs)）会把 `.ogg` 当作**背景音频**打开，
 作为键音只接收 `.wav`。
 
 **验证方法**：将一个 OGG 键音文件拖放到窗口中。变化的是背景音频，而不是键音表。

@@ -175,7 +175,7 @@
   Reproduced in headless tests by clicking ✏️ then sending `Space` — `IsEditMode` flipped `True → False`.
 * **Why it matters** — `Space` is the single most-pressed key. Turning on ✏️ and pressing `Space` to listen turns Edit mode right back off;
   after clicking "Horizontal View," it flips the view; after **Open**, it re-opens the file dialog. Behavior becomes unpredictable.
-* **Fix direction** — [`MainWindow.OnKeyDown`](../../muse%20dash%20bms%20editer/MainWindow.axaml.cs) runs during bubbling, so buttons eat `Space` first.
+* **Fix direction** — [`MainWindow.OnKeyDown`](../../muse%20dash%20bms%20editer/Views/MainWindow.axaml.cs) runs during bubbling, so buttons eat `Space` first.
   Attach a **tunnel-phase `KeyDown` handler** on the window so `Space` always toggles play/stop unless inside a text input.
   Or set `Focusable="False"` on toolbar/panel `Button`s, `ToggleButton`s, and `CheckBox`es (they are mouse-only controls).
   Easy to guard with a headless test — the exact repro snippet becomes the test.
@@ -183,7 +183,7 @@
 
 ### U-2. Arrow keys change the brush after picking a brush
 
-* **Now** — [`OnKeyDown`](../../muse%20dash%20bms%20editer/MainWindow.axaml.cs) passes arrow keys and `Delete` through whenever focus is inside a `ListBox`.
+* **Now** — [`OnKeyDown`](../../muse%20dash%20bms%20editer/Views/MainWindow.axaml.cs) passes arrow keys and `Delete` through whenever focus is inside a `ListBox`.
   Because the right-panel keysound list is also a `ListBox`, pressing arrows right after selecting a brush **moves up/down the list = switches your brush.** Same in 🎨 Palette.
 * **Why it matters** — "Pick brush → select note → nudge with arrow keys" is a very common sequence, and the brush silently switches mid-sequence.
   The next note you place becomes **the wrong note type**, with no hint on the grid (since type only shows in filenames).
@@ -192,7 +192,7 @@
 
 ### U-3. `Ctrl+S` does not work when focused in a text box
 
-* **Now** — [`OnKeyDown`](../../muse%20dash%20bms%20editer/MainWindow.axaml.cs) skips **everything including `Ctrl` chords** when focus is inside a `TextBox`.
+* **Now** — [`OnKeyDown`](../../muse%20dash%20bms%20editer/Views/MainWindow.axaml.cs) skips **everything including `Ctrl` chords** when focus is inside a `TextBox`.
   This affects Title, Artist, Level boxes, AND **numeric fields like BPM and Measure Count** (which embed a `TextBox`).
 * **Why it matters** — "Edit BPM and hit `Ctrl+S`" **does nothing with zero feedback.** Easy to assume it saved.
 * **Fix direction** — Handle `Ctrl+S`, `Ctrl+Shift+S`, `Ctrl+O`, and `Ctrl+N` **before** the `TextBox` early-return.
@@ -201,7 +201,7 @@
 
 ### U-4. Clicking anywhere during playback stops playback
 
-* **Now** — [`OnWindowPointerPressedTunnel`](../../muse%20dash%20bms%20editer/MainWindow.axaml.cs) intercepts clicks across the entire window in the tunnel phase
+* **Now** — [`OnWindowPointerPressedTunnel`](../../muse%20dash%20bms%20editer/Views/MainWindow.axaml.cs) intercepts clicks across the entire window in the tunnel phase
   and **unconditionally** stops playback — even when dragging scrollbars, sliders, menus, or lists.
 * **Why it matters** — You cannot scroll ahead while listening or tweak playback speed/offset on the fly.
   This is why the [Beat Sync Workflow Guide](../guides/beat_sync_workflow.md) had to tell users *"adjust speed first, play second."*
@@ -265,7 +265,7 @@
 
 ### U-11. Shortcut keys (G) (D) written in labels do not exist
 
-* **Now** — Checkbox labels in [MainWindow.axaml](../../muse%20dash%20bms%20editer/MainWindow.axaml) say `(G)` and `(D)`, yet `HandleEditorKey` does not handle those keys.
+* **Now** — Checkbox labels in [MainWindow.axaml](../../muse%20dash%20bms%20editer/Views/MainWindow.axaml) say `(G)` and `(D)`, yet `HandleEditorKey` does not handle those keys.
   There is also no key to toggle ✏️ Edit/Select mode.
 * **Why it matters** — Users see `(G)` / `(D)` and press them; when nothing happens, they think it's a focus bug (compounded by U-1/U-2).
   ✏️ is the most frequently toggled switch, forcing constant mouse trips and triggering U-1 every time.
@@ -274,7 +274,7 @@
 ### U-12. Middle-button scrub is shifted by audio offset
 
 * **Now** — Waveform scrubbing subtracts offset via [`AudioSecondsAtRatio`](../../muse%20dash%20bms%20editer/Views/Controls/TimelineControlBase.cs),
-  whereas middle-button dragging on the grid ([`ScrubFromEditorSurface`](../../muse%20dash%20bms%20editer/MainWindow.axaml.cs)) and **Follow Playhead** do not subtract offset.
+  whereas middle-button dragging on the grid ([`ScrubFromEditorSurface`](../../muse%20dash%20bms%20editer/Views/MainWindow.axaml.cs)) and **Follow Playhead** do not subtract offset.
   The timeline length formula (`GetTimelineLength`) also duplicates the formula from `TimelineControlBase.GetTimelineHeight`.
 * **Why it matters** — With +50 ms offset, the cursor lands dozens of pixels away from the mouse. This happens during the exact interaction used most when dialing in audio offset.
 * **Fix direction** — Use the control's `AudioRatio` / `AudioSecondsAtRatio` in both places, and centralize the timeline length formula in one place.
@@ -316,7 +316,7 @@ The vertical zoom slider is **10–16** (moved up from 4–8 so note sprites wou
 
 | Issue | Where | Fix direction |
 |:---|:---|:---|
-| Right-panel **[Add Keysound]** allows only one `.wav` at a time (🎨 Palette allows multiple; OGG keysounds already play) | [`MainWindow.OnAddWavClick`](../../muse%20dash%20bms%20editer/MainWindow.axaml.cs) | `AllowMultiple = true`, include `*.ogg` in filter |
+| Right-panel **[Add Keysound]** allows only one `.wav` at a time (🎨 Palette allows multiple; OGG keysounds already play) | [`MainWindow.OnAddWavClick`](../../muse%20dash%20bms%20editer/Views/MainWindow.axaml.cs) | `AllowMultiple = true`, include `*.ogg` in filter |
 | ✅ ~~📊 Stats and 🎛️ Control Panel don't close with `Esc`~~ (`OnKeyDown` added to both in `10d0e0e`) | `NoteStatsWindow` · `ControlPanelWindow` | — |
 | Re-placing the **same keysound** on the same cell pushes an undo entry and marks `*` | [`PlaceNote`](../../muse%20dash%20bms%20editer/ViewModels/MainWindowViewModel.Editing.cs) | If keysound matches, just play sound without pushing history |
 | 🧰 Search measure range capped at `0~999` — parser supports 4-digit measures | [`NoteSearchWindow.axaml`](../../muse%20dash%20bms%20editer/Views/NoteSearchWindow.axaml) | Match maximum to `MeasureCount` |
@@ -361,7 +361,7 @@ Code-level findings from the same review. They don't cause immediate UX pain, bu
 1. **🛡️ S-3 · S-1 · S-2 as one unit** — Create the auto-save folder, have the exception handler call its emergency-save function, and write logs there. 1–2 days. **This alone protects 4-hour charts.**
 2. **🛡️ S-8 · S-5** — Both small, both prevent "silently losing edits." S-8 is mandatory as long as docs tell users to open a text editor.
 3. **🛡️ S-7 · S-4** — Put S-7 right after S-1 (prevents false emergency saves).
-4. **U-1 · U-2 · U-3 together** — All three are "keys go to the wrong place" inside one file ([`MainWindow.axaml.cs`](../../muse%20dash%20bms%20editer/MainWindow.axaml.cs)). Easy to lock down with headless tests.
+4. **U-1 · U-2 · U-3 together** — All three are "keys go to the wrong place" inside one file ([`MainWindow.axaml.cs`](../../muse%20dash%20bms%20editer/Views/MainWindow.axaml.cs)). Easy to lock down with headless tests.
 5. **U-4 · U-5 · U-7 · U-16** — Playback side. Also small, hit every day.
 6. **U-6 · U-13 · U-9** — File open and keysound file side.
 7. **U-8 · U-10 · U-11** — Wiring existing code or binding keys, giving the highest ROI per line.

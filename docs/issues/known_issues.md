@@ -237,7 +237,7 @@
 
 오른쪽 패널과 🎨 팔레트의 **키음 추가** 파일 선택은 `*.wav` · `*.ogg` 를 받습니다
 (팔레트 쪽은 `3460d95` 에서 OGG 가 더해졌습니다). 그런데 창에 끌어다 놓기
-([MainWindow.Desktop.cs](../../muse%20dash%20bms%20editer/MainWindow.Desktop.cs))는 `.ogg` 를 **배경 음원**으로 열고,
+([MainWindow.Desktop.cs](../../muse%20dash%20bms%20editer/Views/MainWindow.Desktop.cs))는 `.ogg` 를 **배경 음원**으로 열고,
 키음으로는 `.wav` 만 받습니다.
 
 **확인 방법**: OGG 키음 파일 하나를 창에 끌어다 놓습니다. 키음 표 대신 배경 음원이 바뀝니다.

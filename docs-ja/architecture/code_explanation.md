@@ -158,7 +158,7 @@
 
 | ファイル名 | 役割および描画メカニズム |
 | :--- | :--- |
-| **[MainWindow.axaml / .cs](../../muse%20dash%20bms%20editer/MainWindow.axaml)** | 最上位ウィンドウです。メニュー・ツールバー・グリッドと波形・右パネル（ホールド検査器、映像、ヘッダー、グリッド設定、音源オフセット、キー音一覧）・ステータスバーから成ります。ウィンドウ全体のショートカット (`Ctrl+N/O/S/Z/Y`, `Space`, `Delete`, 方向キー, `Esc`)、未保存で閉じる際の 3 択、補助ウィンドウを種類ごとに 1 つだけ開く制御、中ボタンスクラブ、再生カーソル追従を処理します。 |
+| **[MainWindow.axaml / .cs](../../muse%20dash%20bms%20editer/Views/MainWindow.axaml)** | 最上位ウィンドウです。メニュー・ツールバー・グリッドと波形・右パネル（ホールド検査器、映像、ヘッダー、グリッド設定、音源オフセット、キー音一覧）・ステータスバーから成ります。ウィンドウ全体のショートカット (`Ctrl+N/O/S/Z/Y`, `Space`, `Delete`, 方向キー, `Esc`)、未保存で閉じる際の 3 択、補助ウィンドウを種類ごとに 1 つだけ開く制御、中ボタンスクラブ、再生カーソル追従を処理します。 |
 | **[TimelineControlBase.LoopRegion.cs](../../muse%20dash%20bms%20editer/Views/Controls/TimelineControlBase.LoopRegion.cs)** | 区間リピート帯と A・B 線をグリッドと波形で同じ方式により描画します。小節位置 → 座標はノーツと同じ規則 (`MeasurePositionToTimeline`) です。帯はグリッド線の下、線はグリッド線の上に描いて小節線に隠れないようにし、`"A"`/`"B"` の文字は 1 レーン目のノーツを覆わないよう波形側にのみ書きます。 |
 | **[TimelineControlBase.cs](../../muse%20dash%20bms%20editer/Views/Controls/TimelineControlBase.cs)** | グリッドと波形が共用する基底クラスです。ズーム・BPM・時間軸プロパティ、タイムライン長さ式 (`ComputeTimelineLength` — メインウィンドウも呼び出します)、グリッド線列挙 (`EnumerateGridLines`)、音源オフセットを反映した比率変換 (`AudioRatio`)、再生カーソルと BPM 変更点滅を描画します。→ [grid_specification.md](../specifications/grid_specification.md) |
 | **[NoteGridControl.cs](../../muse%20dash%20bms%20editer/Views/Controls/NoteGridControl.cs)** | グリッド盤とノーツを描画します。ホールド・連打胴体（黄・ピンク）をノーツより先に描き、ペアずれノーツをオレンジの点線で囲みます。左クリック配置（グリッドスナップ on/off）、右クリック削除、ドラッグ選択（`Ctrl`/`Shift` で追加、矩形の時間区間のみ二分探索）を受け付けます。グリッド・ノーツは **見える区間のみ** 描き（背景矩形はクリックを受けるため切り取らない）、描画・クリックごとに `CaptureAxis()`/`CaptureNoteStyle()` でプロパティを 1 回だけ読みます。ノーツ画像の右上に登場方向三角形を載せ（速度丸は方向を紛らわすため廃止）、`ShowNoteSpeed` がオンなら左上に速度数字バッジを別途描きます（デフォルトオフ、`settings.json` に保存）。 |

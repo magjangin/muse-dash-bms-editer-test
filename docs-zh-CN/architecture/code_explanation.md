@@ -158,7 +158,7 @@
 
 | 文件名 | 职责与渲染机制 |
 | :--- | :--- |
-| **[MainWindow.axaml / .cs](../../muse%20dash%20bms%20editer/MainWindow.axaml)** | 顶层主窗口：菜单、工具栏、网格与波形、右侧面板（长按检查器、视频、头信息、网格设置、音频偏移、键音列表）以及状态栏。处理全局快捷键 (`Ctrl+N/O/S/Z/Y`, `Space`, `Delete`, 方向键, `Esc`)、未保存关闭时的三选一提示、每种辅助窗口仅开一个、中键拖动定位及播放光标跟随。 |
+| **[MainWindow.axaml / .cs](../../muse%20dash%20bms%20editer/Views/MainWindow.axaml)** | 顶层主窗口：菜单、工具栏、网格与波形、右侧面板（长按检查器、视频、头信息、网格设置、音频偏移、键音列表）以及状态栏。处理全局快捷键 (`Ctrl+N/O/S/Z/Y`, `Space`, `Delete`, 方向键, `Esc`)、未保存关闭时的三选一提示、每种辅助窗口仅开一个、中键拖动定位及播放光标跟随。 |
 | **[TimelineControlBase.LoopRegion.cs](../../muse%20dash%20bms%20editer/Views/Controls/TimelineControlBase.LoopRegion.cs)** | 在网格和波形上以相同方式绘制区间循环带与 A·B 线。小节位置 → 坐标采用与音符相同的规则 (`MeasurePositionToTimeline`)。带状区域画在网格线下方、边界线画在网格线上方以防被小节线遮挡，`"A"`/`"B"` 字母仅画在波形上以免遮住第一轨道的音符。 |
 | **[TimelineControlBase.cs](../../muse%20dash%20bms%20editer/Views/Controls/TimelineControlBase.cs)** | 网格与波形共用的基类。管理缩放·BPM·时间轴属性、时间轴长度公式 (`ComputeTimelineLength` — 主窗口也调用它)、网格线枚举 (`EnumerateGridLines`)、带音频偏移的比例转换 (`AudioRatio`)，以及播放光标与 BPM 更改闪烁。→ [grid_specification.md](../specifications/grid_specification.md) |
 | **[NoteGridControl.cs](../../muse%20dash%20bms%20editer/Views/Controls/NoteGridControl.cs)** | 绘制网格盘与音符。先于音符绘制长按·连打条身（黄·粉），并在配对出错的音符外围绘制橙色虚线。处理左键放置（网格吸附开/关）、右键删除与框选（`Ctrl`/`Shift` 追加，仅对矩形时间区间二分查找）。网格和音符**仅绘制可见区间**（背景矩形因需接收点击而不裁剪），每次渲染/点击通过 `CaptureAxis()`/`CaptureNoteStyle()` 一次性读取属性。在音符图片右上角绘制出现方向三角形（速度圆圈因干扰方向识别已移除），开启 `ShowNoteSpeed` 时在左上角额外绘制速度数字徽标（默认关闭，保存于 `settings.json`）。 |

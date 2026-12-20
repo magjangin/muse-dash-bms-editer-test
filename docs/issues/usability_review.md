@@ -173,7 +173,7 @@
   헤드리스 창에서 ✏️ 를 클릭하고 `Space` 를 넣어 확인했습니다 — `IsEditMode` 가 `True → False` 로 되돌아갔습니다.
 * **왜 문제인가** — `Space` 는 가장 자주 누르는 키입니다. ✏️ 를 켜고 `Space` 로 들어 보는 순간 편집 모드가 꺼지고,
   "가로 뷰로 돌리기" 뒤라면 화면이 뒤집히고, **열기** 뒤라면 파일 창이 또 뜹니다. 무엇이 일어날지 예측이 안 됩니다.
-* **고칠 방향** — [`MainWindow.OnKeyDown`](../../muse%20dash%20bms%20editer/MainWindow.axaml.cs) 은 버블링이라 버튼이 먼저 먹습니다.
+* **고칠 방향** — [`MainWindow.OnKeyDown`](../../muse%20dash%20bms%20editer/Views/MainWindow.axaml.cs) 은 버블링이라 버튼이 먼저 먹습니다.
   창에 **터널 단계 `KeyDown` 처리기**를 달아 `Space` 를 글자 칸이 아니면 무조건 재생/정지로 받으십시오.
   또는 도구 모음·패널의 `Button`·`ToggleButton`·`CheckBox` 에 `Focusable="False"` 를 주십시오(마우스로만 쓰는 것들입니다).
   헤드리스 테스트로 막기 쉽습니다 — 이번에 쓴 확인 코드가 그대로 테스트가 됩니다.
@@ -181,7 +181,7 @@
 
 ### U-2. 붓을 고른 뒤 방향키가 붓을 바꾼다
 
-* **지금** — [`OnKeyDown`](../../muse%20dash%20bms%20editer/MainWindow.axaml.cs) 은 포커스가 `ListBox` 안이면 방향키·`Delete` 를 그쪽에 넘깁니다.
+* **지금** — [`OnKeyDown`](../../muse%20dash%20bms%20editer/Views/MainWindow.axaml.cs) 은 포커스가 `ListBox` 안이면 방향키·`Delete` 를 그쪽에 넘깁니다.
   오른쪽 패널의 키음 목록도 `ListBox` 라서, 붓을 고른 직후 방향키는 **목록을 위아래로 옮기고 = 붓을 바꿉니다.** 🎨 팔레트도 같습니다.
 * **왜 문제인가** — "붓 고르기 → 노트 고르기 → 방향키로 옮기기"가 흔한 순서인데, 가운데 단계에서 붓이 조용히 바뀝니다.
   다음에 찍는 노트가 **다른 종류**가 되고 화면에는 티가 안 납니다(종류가 파일명에만 있으므로).
@@ -190,7 +190,7 @@
 
 ### U-3. 글자 칸에 커서가 있으면 `Ctrl+S` 가 안 먹는다
 
-* **지금** — [`OnKeyDown`](../../muse%20dash%20bms%20editer/MainWindow.axaml.cs) 이 포커스가 `TextBox` 안이면 **`Ctrl` 조합까지 전부** 건너뜁니다.
+* **지금** — [`OnKeyDown`](../../muse%20dash%20bms%20editer/Views/MainWindow.axaml.cs) 이 포커스가 `TextBox` 안이면 **`Ctrl` 조합까지 전부** 건너뜁니다.
   제목·아티스트·레벨 칸과 **BPM·마디 수 같은 숫자 칸**(안에 `TextBox` 가 있음)이 모두 해당합니다.
 * **왜 문제인가** — "BPM 을 고치고 바로 `Ctrl+S`" 가 **아무 일도 안 하는데 알림도 없습니다.** 저장된 줄 알고 넘어가기 쉽습니다.
 * **고칠 방향** — `Ctrl+S` · `Ctrl+Shift+S` · `Ctrl+O` · `Ctrl+N` 은 `TextBox` 검사 **앞에서** 처리하십시오.
@@ -199,7 +199,7 @@
 
 ### U-4. 재생 중에 어디를 눌러도 멈춘다
 
-* **지금** — [`OnWindowPointerPressedTunnel`](../../muse%20dash%20bms%20editer/MainWindow.axaml.cs) 이 창 전체의 클릭을 터널 단계에서 가로채
+* **지금** — [`OnWindowPointerPressedTunnel`](../../muse%20dash%20bms%20editer/Views/MainWindow.axaml.cs) 이 창 전체의 클릭을 터널 단계에서 가로채
   재생 중이면 **무조건** 멈춥니다. 스크롤바·슬라이더·메뉴·목록을 눌러도 멈춥니다.
 * **왜 문제인가** — 들으면서 스크롤바로 앞을 보거나, 배속·오프셋을 들으면서 조정하는 일이 안 됩니다.
   [박자 맞추기 가이드](../guides/beat_sync_workflow.md)가 "배속 먼저, 재생은 나중"이라는 요령을 따로 적어야 했던 이유입니다.
@@ -264,7 +264,7 @@
 
 ### U-11. 이름에 적힌 단축키 (G) (D) 가 없다
 
-* **지금** — [MainWindow.axaml](../../muse%20dash%20bms%20editer/MainWindow.axaml) 의 체크박스 이름에 `(G)` `(D)` 가 붙어 있지만 `HandleEditorKey` 에 그 키가 없습니다.
+* **지금** — [MainWindow.axaml](../../muse%20dash%20bms%20editer/Views/MainWindow.axaml) 의 체크박스 이름에 `(G)` `(D)` 가 붙어 있지만 `HandleEditorKey` 에 그 키가 없습니다.
   ✏️ 편집/선택 모드를 오가는 키도 없습니다.
 * **왜 문제인가** — 적혀 있으니 눌러 보게 되고, 안 되면 "포커스 문제인가" 하고 헤맵니다(U-1·U-2 와 섞여서 더 헷갈림).
   ✏️ 는 가장 자주 오가는 스위치인데 매번 마우스로 눌러야 하고, 누르면 U-1 이 따라옵니다.
@@ -273,7 +273,7 @@
 ### U-12. 가운데 버튼 스크럽이 오프셋만큼 어긋난다
 
 * **지금** — 파형 스크럽은 [`AudioSecondsAtRatio`](../../muse%20dash%20bms%20editer/Views/Controls/TimelineControlBase.cs) 로 오프셋을 빼는데,
-  격자 위 가운데 버튼 끌기([`ScrubFromEditorSurface`](../../muse%20dash%20bms%20editer/MainWindow.axaml.cs))와 **재생바 따라가기**는 오프셋을 안 뺍니다.
+  격자 위 가운데 버튼 끌기([`ScrubFromEditorSurface`](../../muse%20dash%20bms%20editer/Views/MainWindow.axaml.cs))와 **재생바 따라가기**는 오프셋을 안 뺍니다.
   타임라인 길이 공식(`GetTimelineLength`)도 `TimelineControlBase.GetTimelineHeight` 와 **같은 식을 따로 한 벌** 들고 있습니다.
 * **왜 문제인가** — 오프셋 +50ms 면 커서가 마우스에서 수십 픽셀 떨어진 곳에 섭니다. 오프셋을 재는 중에 가장 많이 쓰는 조작이라 더 거슬립니다.
 * **고칠 방향** — 두 곳 모두 컨트롤의 규칙(`AudioRatio` / `AudioSecondsAtRatio`)을 쓰게 하고, 길이 공식은 한 곳으로 모으십시오.
@@ -315,7 +315,7 @@
 
 | 무엇 | 어디 | 고칠 방향 |
 |:---|:---|:---|
-| 오른쪽 패널 **[키음 추가]** 는 한 번에 하나 · `.wav` 만 고를 수 있음 (🎨 팔레트는 여러 개 · OGG 키음은 재생은 됨) | [`MainWindow.OnAddWavClick`](../../muse%20dash%20bms%20editer/MainWindow.axaml.cs) | `AllowMultiple = true`, 필터에 `*.ogg` |
+| 오른쪽 패널 **[키음 추가]** 는 한 번에 하나 · `.wav` 만 고를 수 있음 (🎨 팔레트는 여러 개 · OGG 키음은 재생은 됨) | [`MainWindow.OnAddWavClick`](../../muse%20dash%20bms%20editer/Views/MainWindow.axaml.cs) | `AllowMultiple = true`, 필터에 `*.ogg` |
 | ✅ ~~📊 통계·🎛️ 컨트롤 패널은 `Esc` 로 안 닫힘~~ (`10d0e0e` 에서 두 창에 `OnKeyDown` 추가) | `NoteStatsWindow` · `ControlPanelWindow` | — |
 | 같은 칸을 **같은 키음으로** 다시 찍어도 되돌리기 칸이 쌓이고 `*` 가 붙음 | [`PlaceNote`](../../muse%20dash%20bms%20editer/ViewModels/MainWindowViewModel.Editing.cs) | 키음이 같으면 소리만 내고 기록하지 않음 |
 | 🧰 검색 창 마디 범위가 `0~999` — 파서는 네 자리 마디도 읽음 | [`NoteSearchWindow.axaml`](../../muse%20dash%20bms%20editer/Views/NoteSearchWindow.axaml) | 최댓값을 `MeasureCount` 에 맞춤 |
@@ -360,7 +360,7 @@
 1. **🛡️ S-3 · S-1 · S-2 를 한 덩어리로** — 자동 저장 폴더를 만들고, 예외 처리기가 그 함수로 비상 저장하고, 로그도 거기에 씁니다. 하루~이틀. **이것 하나가 4시간짜리 작업을 지킵니다.**
 2. **🛡️ S-8 · S-5** — 둘 다 작고, "조용히 사라지는" 경우를 막습니다. S-8 은 문서가 텍스트 편집기를 권하는 한 반드시 필요합니다.
 3. **🛡️ S-7 · S-4** — S-1 을 넣었다면 S-7 을 바로 뒤에(거짓 비상 저장 방지).
-4. **U-1 · U-2 · U-3** 을 한 번에 — 셋 다 "키가 엉뚱한 데로 간다"이고 [`MainWindow.axaml.cs`](../../muse%20dash%20bms%20editer/MainWindow.axaml.cs) 한 파일입니다. 헤드리스 테스트로 막기도 쉽습니다.
+4. **U-1 · U-2 · U-3** 을 한 번에 — 셋 다 "키가 엉뚱한 데로 간다"이고 [`MainWindow.axaml.cs`](../../muse%20dash%20bms%20editer/Views/MainWindow.axaml.cs) 한 파일입니다. 헤드리스 테스트로 막기도 쉽습니다.
 5. **U-4 · U-5 · U-7 · U-16** — 재생 쪽. 역시 작고, 매일 걸립니다.
 6. **U-6 · U-13 · U-9** — 열기와 키음 파일 쪽.
 7. **U-8 · U-10 · U-11** — 이미 있는 코드를 잇거나 키를 다는 일이라 효과 대비 가장 쌉니다.

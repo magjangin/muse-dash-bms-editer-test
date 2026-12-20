@@ -239,7 +239,7 @@
 
 右パネルと 🎨 パレットの**キー音追加**ファイル選択は `*.wav` · `*.ogg` を受け付けます
 （パレット側は `3460d95` で OGG が追加されました）。ところがウィンドウへのドラッグ＆ドロップ
-（[MainWindow.Desktop.cs](../../muse%20dash%20bms%20editer/MainWindow.Desktop.cs)）は `.ogg` を**BGM 音源**として開き、
+（[MainWindow.Desktop.cs](../../muse%20dash%20bms%20editer/Views/MainWindow.Desktop.cs)）は `.ogg` を**BGM 音源**として開き、
 キー音としては `.wav` しか受け付けません。
 
 **確認方法**: OGG キー音ファイルを 1 つウィンドウにドラッグ＆ドロップします。キー音表ではなく BGM 音源が切り替わります。

@@ -175,7 +175,7 @@
   已在无界面窗口里点 ✏️ 后发送 `Space` 复现——`IsEditMode` 从 `True → False` 切了回去。
 * **为什么成问题** — `Space` 是最常用的键。打开 ✏️ 想按 `Space` 听一下的瞬间编辑模式就关掉了；
   点完“切换横向视图”后按 `Space` 画面会翻回去；点完**打开**后会再次弹出文件框，行为难以预料。
-* **修复方向** — [`MainWindow.OnKeyDown`](../../muse%20dash%20bms%20editer/MainWindow.axaml.cs) 是冒泡阶段，按钮会先吃掉事件。
+* **修复方向** — [`MainWindow.OnKeyDown`](../../muse%20dash%20bms%20editer/Views/MainWindow.axaml.cs) 是冒泡阶段，按钮会先吃掉事件。
   在窗口上挂载**隧道阶段 `KeyDown` 处理器**，只要焦点不在文本输入框里，就把 `Space` 一律作为播放/停止处理。
   或者给工具栏与面板上的 `Button` · `ToggleButton` · `CheckBox` 加上 `Focusable="False"`（它们本就是纯鼠标控件）。
   这很容易用无界面测试守住——刚才写的那段复现代码本身就是测试。
@@ -183,7 +183,7 @@
 
 ### U-2. 选完画笔后方向键会切走画笔
 
-* **现状** — [`OnKeyDown`](../../muse%20dash%20bms%20editer/MainWindow.axaml.cs) 在焦点处于 `ListBox` 内时会把方向键和 `Delete` 交给列表处理。
+* **现状** — [`OnKeyDown`](../../muse%20dash%20bms%20editer/Views/MainWindow.axaml.cs) 在焦点处于 `ListBox` 内时会把方向键和 `Delete` 交给列表处理。
   右侧面板的键音列表也是 `ListBox`，选完画笔后紧接着按方向键会**上下移动列表 = 换掉画笔**。🎨 调色板同理。
 * **为什么成问题** — “选画笔 → 选音符 → 方向键微调”是很常见的一连串操作，结果在中间一步画笔悄悄变了。
   接下来放出的音符就成了**别的类型**，而画面上又看不出端倪（类型只写在文件名里）。
@@ -192,7 +192,7 @@
 
 ### U-3. 光标在输入框里时 `Ctrl+S` 无效
 
-* **现状** — [`OnKeyDown`](../../muse%20dash%20bms%20editer/MainWindow.axaml.cs) 发现焦点在 `TextBox` 内时，会**连 `Ctrl` 组合键一起全部跳过**。
+* **现状** — [`OnKeyDown`](../../muse%20dash%20bms%20editer/Views/MainWindow.axaml.cs) 发现焦点在 `TextBox` 内时，会**连 `Ctrl` 组合键一起全部跳过**。
   曲名、曲师、难度框以及 **BPM、小节数等数字框**（内部嵌有 `TextBox`）全都中招。
 * **为什么成问题** — “改完 BPM 立刻按 `Ctrl+S`”**什么都不发生还没有任何提示**，极易误以为已经保存了。
 * **修复方向** — 把 `Ctrl+S` · `Ctrl+Shift+S` · `Ctrl+O` · `Ctrl+N` 放在 `TextBox` 拦截**之前**处理。
@@ -201,7 +201,7 @@
 
 ### U-4. 播放期间点哪里都会停止
 
-* **现状** — [`OnWindowPointerPressedTunnel`](../../muse%20dash%20bms%20editer/MainWindow.axaml.cs) 在隧道阶段截获整个窗口的点击，
+* **现状** — [`OnWindowPointerPressedTunnel`](../../muse%20dash%20bms%20editer/Views/MainWindow.axaml.cs) 在隧道阶段截获整个窗口的点击，
   只要正在播放就**无条件停止**——点滚动条、滑块、菜单、列表都会停。
 * **为什么成问题** — 无法边听边拖滚动条往前看，也无法边听边调倍速或偏移。
   这也是[节拍对齐指南](../guides/beat_sync_workflow.md)不得不专门叮嘱“先调倍速、再按播放”的原因。
@@ -266,7 +266,7 @@
 
 ### U-11. 标签上写着的快捷键 (G) (D) 并不存在
 
-* **现状** — [MainWindow.axaml](../../muse%20dash%20bms%20editer/MainWindow.axaml) 中复选框文字里写着 `(G)` 和 `(D)`，但 `HandleEditorKey` 里根本没写这两个键。
+* **现状** — [MainWindow.axaml](../../muse%20dash%20bms%20editer/Views/MainWindow.axaml) 中复选框文字里写着 `(G)` 和 `(D)`，但 `HandleEditorKey` 里根本没写这两个键。
   切换 ✏️ 编辑/选择模式的快捷键也没有。
 * **为什么成问题** — 界面上写着用户就会去按，没反应就会怀疑“是不是焦点问题”（再混上 U-1/U-2 更加糊涂）。
   ✏️ 是最频繁切换的开关，却每次都要用鼠标去点，点了还会触发 U-1。
@@ -275,7 +275,7 @@
 ### U-12. 中键拖动定位按偏移量错位
 
 * **现状** — 波形拖动定位会用 [`AudioSecondsAtRatio`](../../muse%20dash%20bms%20editer/Views/Controls/TimelineControlBase.cs) 减去偏移，
-  但在网格上按中键拖动（[`ScrubFromEditorSurface`](../../muse%20dash%20bms%20editer/MainWindow.axaml.cs)）和**跟随播放指针**都没有减偏移。
+  但在网格上按中键拖动（[`ScrubFromEditorSurface`](../../muse%20dash%20bms%20editer/Views/MainWindow.axaml.cs)）和**跟随播放指针**都没有减偏移。
   时间轴长度公式（`GetTimelineLength`）也和 `TimelineControlBase.GetTimelineHeight` **各自写了一遍相同算式**。
 * **为什么成问题** — 只要偏移设了 +50ms，光标就会停在离鼠标几十像素之外的地方。而这偏偏又是调偏移量时最常用的操作，显得格外别扭。
 * **修复方向** — 两处都改用控件规则（`AudioRatio` / `AudioSecondsAtRatio`），长度公式也收拢到一处。
@@ -317,7 +317,7 @@
 
 | 问题 | 位置 | 修复方向 |
 |:---|:---|:---|
-| 右侧面板 **[添加键音]** 每次只能选一个 `.wav`（🎨 调色板支持多选，OGG 键音本身也已可播放） | [`MainWindow.OnAddWavClick`](../../muse%20dash%20bms%20editer/MainWindow.axaml.cs) | `AllowMultiple = true`，筛选加上 `*.ogg` |
+| 右侧面板 **[添加键音]** 每次只能选一个 `.wav`（🎨 调色板支持多选，OGG 键音本身也已可播放） | [`MainWindow.OnAddWavClick`](../../muse%20dash%20bms%20editer/Views/MainWindow.axaml.cs) | `AllowMultiple = true`，筛选加上 `*.ogg` |
 | ✅ ~~📊 统计 · 🎛️ 控制面板按 `Esc` 不关闭~~（已在 `10d0e0e` 为两窗口加上 `OnKeyDown`） | `NoteStatsWindow` · `ControlPanelWindow` | — |
 | 同一格**用相同键音**再点一次也会压入撤销历史并标上 `*` | [`PlaceNote`](../../muse%20dash%20bms%20editer/ViewModels/MainWindowViewModel.Editing.cs) | 键音相同则只发声、不记历史 |
 | 🧰 搜索窗口小节范围为 `0~999` — 解析器支持四位数小节 | [`NoteSearchWindow.axaml`](../../muse%20dash%20bms%20editer/Views/NoteSearchWindow.axaml) | 上限对齐 `MeasureCount` |
@@ -362,7 +362,7 @@
 1. **🛡️ S-3 · S-1 · S-2 打包一起做** — 建立自动保存目录，让异常处理器调用它的紧急保存函数，日志也写到里面。约一两天。**仅这一项就能保住 4 小时的劳动成果。**
 2. **🛡️ S-8 · S-5** — 两个都很小，都能堵住“悄无声息丢失改动”的漏洞。只要文档还建议用户用文本编辑器，S-8 就不可或缺。
 3. **🛡️ S-7 · S-4** — 加了 S-1 就紧接着做 S-7（防止误触发紧急保存）。
-4. **U-1 · U-2 · U-3 一次性处理** — 三个都是“按键跑到别处去了”，且都在 [`MainWindow.axaml.cs`](../../muse%20dash%20bms%20editer/MainWindow.axaml.cs) 这一个文件里，也很容易用无界面测试锁死。
+4. **U-1 · U-2 · U-3 一次性处理** — 三个都是“按键跑到别处去了”，且都在 [`MainWindow.axaml.cs`](../../muse%20dash%20bms%20editer/Views/MainWindow.axaml.cs) 这一个文件里，也很容易用无界面测试锁死。
 5. **U-4 · U-5 · U-7 · U-16** — 播放侧。同样很小，每天都会碰到。
 6. **U-6 · U-13 · U-9** — 打开文件与键音文件侧。
 7. **U-8 · U-10 · U-11** — 只需接通现成代码或绑定按键，投入产出比最高。
