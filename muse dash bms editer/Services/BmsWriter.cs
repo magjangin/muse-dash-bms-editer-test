@@ -218,11 +218,19 @@ public static class BmsWriter
         if (lines.Count == 0)
             yield break;
 
-        int MeasureOf((double SourceOrder, int Measure, string Text) line) => contestedLengths
-            .Where(raw => raw.Order < line.SourceOrder)
-            .Select(raw => raw.Measure)
-            .Append(line.Measure)
-            .Max();
+        int MeasureOf((double SourceOrder, int Measure, string Text) line)
+        {
+            if (contestedLengths.Count == 0)
+                return line.Measure;
+
+            var maxMeasure = line.Measure;
+            foreach (var raw in contestedLengths)
+            {
+                if (raw.Order < line.SourceOrder && raw.Measure > maxMeasure)
+                    maxMeasure = raw.Measure;
+            }
+            return maxMeasure;
+        }
 
         plainSourceOrders.Sort();
         var ordered = lines.OrderBy(line => line.SourceOrder).ToList();

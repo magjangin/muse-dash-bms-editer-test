@@ -7,6 +7,7 @@ namespace bms_editer.Services;
 public sealed partial class OggAudioPlayer : IDisposable
 {
     private readonly byte[] _pcmBytes;
+    private byte[]? _mutedBytes;
     private readonly int _sampleRate;
     private readonly short _channels;
     private readonly short _bitsPerSample = 16;
@@ -104,7 +105,7 @@ public sealed partial class OggAudioPlayer : IDisposable
 
         try
         {
-            _dataHandle = GCHandle.Alloc(AudioOutput.Muted ? new byte[_pcmBytes.Length] : _pcmBytes, GCHandleType.Pinned);
+            _dataHandle = GCHandle.Alloc(AudioOutput.Muted ? (_mutedBytes ??= new byte[_pcmBytes.Length]) : _pcmBytes, GCHandleType.Pinned);
             _header = new WaveHeader
             {
                 Data = _dataHandle.AddrOfPinnedObject() + startByte,

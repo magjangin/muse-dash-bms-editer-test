@@ -179,6 +179,9 @@ public sealed unsafe partial class KeySoundPlayer : IDisposable
 
     public void PreloadAsync(IEnumerable<string> filePaths)
     {
+        if (IsDisposed)
+            return;
+
         var generation = Volatile.Read(ref _cacheGeneration);
         var snapshot = filePaths.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         Task.Run(() =>

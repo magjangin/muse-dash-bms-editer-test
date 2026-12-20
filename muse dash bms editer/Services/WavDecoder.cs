@@ -152,7 +152,10 @@ public static class WavDecoder
                 return new PcmAudioData(Array.Empty<short>(), TargetSampleRate, TargetChannels);
 
             var bytesPerFrame = (bitsPerSample / 8) * channels;
-            var totalFrames = bytesPerFrame > 0 ? dataBytes.Length / bytesPerFrame : 0;
+            if (bytesPerFrame <= 0)
+                return null;
+
+            var totalFrames = dataBytes.Length / bytesPerFrame;
             if (totalFrames == 0)
             {
                 isValidSilent = true;

@@ -53,6 +53,8 @@
 | 파일명 | 역할 및 핵심 기술 |
 | :--- | :--- |
 | **[BmsParser.cs](../../muse%20dash%20bms%20editer/Services/BmsParser.cs)** | BMS 파일을 `BmsChart` 로 읽습니다. 바이트로 한 번만 읽고 BOM → UTF-8(엄격) → CP932/CP949 순으로 인코딩을 가립니다(`#WAV` 파일명이 폴더에 실제로 있는지가 1순위 증거). 2자리/3자리 키음 배치를 가리고, 편집 레인이 아닌 줄은 원문 보존줄로 남기면서 `#xxx02`·`#xxx03`·`#xxx08` 은 시간축용으로 따로 읽습니다. 조건 제어 줄은 `BranchTracker` 가 따라가며 줄마다 갈래 번호를 붙입니다(`#IF`~`#ENDIF`, `#SWITCH` 안에서는 `#CASE` 마다 앞 갈래를 닫고 새 갈래). 다운믹서가 같은 인코딩 판별을 쓰도록 `ReadLinesForAnalysis` 를 엽니다. |
+| **[BmsParser.ControlFlow.cs](../../muse%20dash%20bms%20editer/Services/BmsParser.ControlFlow.cs)** | `BmsParser` 에서 분리한 조건 제어문(`BranchTracker`) 추적기입니다. `#IF`~`#ENDIF`·`#SWITCH`/`#CASE`/`#DEF`/`#ENDSW` 의 갈래 번호를 1·2단계가 같이 씁니다. |
+| **[BmsParser.Encoding.cs](../../muse%20dash%20bms%20editer/Services/BmsParser.Encoding.cs)** | `BmsParser` 에서 분리한 인코딩 감지(BOM → 엄격 UTF-8 → CP932/CP949)와 줄바꿈 감지·`ReadLinesForAnalysis` 입니다. |
 | **[BmsParser.Headers.cs](../../muse%20dash%20bms%20editer/Services/BmsParser.Headers.cs)** | 1단계 헤더 읽기(`HeaderReader`). 조건 블록 갈래 안의 헤더는 원문을 그 자리에 보존하고(`BmsRawLine.Wav`), 화면·재생에는 블록 밖 값 → 없으면 첫 갈래 값을 씁니다(v0.2.20). |
 | **[BmsParser.MediaPaths.cs](../../muse%20dash%20bms%20editer/Services/BmsParser.MediaPaths.cs)** | 키음 경로 풀기. 차트 하나를 여는 동안 쓰는 파일 확인 창구(`MediaLookup`)가 폴더 목록을 한 번만 읽어 `File.Exists` 왕복을 줄이고(v0.2.27), 적힌 자리에 없으면 하위 폴더 이름 색인에서 찾습니다. |
 | **[BmsWriter.cs](../../muse%20dash%20bms%20editer/Services/BmsWriter.cs)** | 문서를 BMS 텍스트로 씁니다. 값이 빈 헤더는 쓰지 않고, 보존한 헤더와 `#WAV`(중복 번호는 마지막 것 하나)를 쓴 뒤 데이터 줄을 씁니다. 조건 밖 줄은 마디 → (원문 줄, 레인 순서)로 정렬하고, 조건 블록은 원문 순서 그대로 **덩어리째** 내보내 조건 밖 줄이 `#IF`~`#ENDIF` 사이로 끼어들지 않게 합니다(`GroupConditionalBlocks`). 마디 안 위치는 분모의 최소공배수(최대 1920)로 분할하고, 최소공배수가 1920 을 넘으면 반올림하지 않고 상한 안에 드는 노트끼리 묶어 같은 마디·채널 줄을 나눠 씁니다(`SplitByResolution`). 또 같은 마디·레인·자리에 노트가 둘 이상이면 덮어쓰지 않고 여러 `#MMMCC:` 줄로 나누어 씁니다. |
@@ -87,7 +89,7 @@
 | **[IbmscBpmDetector.cs](../../muse%20dash%20bms%20editer/Services/IbmscBpmDetector.cs)** | iBMSC MD 의 BPM 자동 측정을 숫자가 같게 옮긴 것입니다. 원본과 다른 점은 범위(60~199.99)와 0.01 간격뿐이고, cos 만 쓰는 점수 식의 한계(위상이 어긋나면 엉뚱한 BPM, 믿을 수 없는 소수점)도 그대로 둡니다. |
 | **[PreciseBpmDetector.cs](../../muse%20dash%20bms%20editer/Services/PreciseBpmDetector.cs)** | 소수점까지 재는 BPM 측정입니다. 다섯 대역 어택 곡선(`BuildOnsetCurve`, 5ms 칸)에 복소 지수 내적 크기 + 2·4배 박 가중을 씁니다. 어택 곡선은 `GridFitAdvisor` 와 같이 씁니다. |
 | **[GridFitAdvisor.cs](../../muse%20dash%20bms%20editer/Services/GridFitAdvisor.cs)** | "파형으로 맞춰도 되나 / 소리로 들어야 하나"를 고릅니다. 8마디 구간마다 어택이 16분 격자 한쪽으로 몰렸는지 보고, 25ms 이상 같은 쪽으로 밀린 구간이 3개 이상 이어지면 `Listen`. 숫자는 일부러 보여 주지 않습니다. |
-| **[KeySoundPlayer.cs](../../muse%20dash%20bms%20editer/Services/KeySoundPlayer.cs)** | 키음 믹서입니다. 미리 풀어 둔 PCM 을 자기 `waveOut` 스트림(44.1kHz 스테레오, 약 23ms 버퍼 3개, 최대 64보이스)에 더해 내보내므로 화음과 긴 키음이 끊기지 않습니다. 장치 오류 시 자동 재오픈하며, 디코딩에 실패한 파일만 Win32 `PlaySound` 로 물러납니다. 디코딩 실패(잠긴 파일·깨진 파일)는 영구히 캐시하지 않고 2초 뒤 다시 읽습니다(v0.1.8). |
+| **[KeySoundPlayer.cs](../../muse%20dash%20bms%20editer/Services/KeySoundPlayer.cs) · [KeySoundPlayer.Mixer.cs](../../muse%20dash%20bms%20editer/Services/KeySoundPlayer.Mixer.cs)** | 키음 믹서입니다. 미리 풀어 둔 PCM 을 자기 `waveOut` 스트림(44.1kHz 스테레오, 약 23ms 버퍼 3개, 최대 64보이스)에 더해 내보내므로 화음과 긴 키음이 끊기지 않습니다. 워커 루프·게인/클램핑·네이티브 `waveOut` 호출은 `.Mixer.cs` 에 있습니다. 장치 오류 시 자동 재오픈하며, 디코딩에 실패한 파일만 Win32 `PlaySound` 로 물러납니다. 디코딩 실패(잠긴 파일·깨진 파일)는 영구히 캐시하지 않고 2초 뒤 다시 읽습니다(v0.1.8). |
 | **[AudioOutput.cs](../../muse%20dash%20bms%20editer/Services/AudioOutput.cs)** | 장치로 나가는 소리를 통째로 끄는 스위치입니다. 테스트와 자동 실행용이며 앱 화면에는 없습니다. |
 | **[StallDetector.cs](../../muse%20dash%20bms%20editer/Services/StallDetector.cs)** | 오디오 장치가 오류 없이 멈춘 것을 시간으로 알아챕니다. 키음 믹서(1초)와 배경음 재생(3초)이 같이 씁니다(v0.2.29). |
 | **[WavDecoder.cs](../../muse%20dash%20bms%20editer/Services/WavDecoder.cs)** | 키음 WAV(8/16/24/32bit PCM, IEEE Float, `WAVE_FORMAT_EXTENSIBLE`)와 OGG 를 44.1kHz 16bit 스테레오로 풀고 선형 보간으로 리샘플링합니다. |
@@ -126,11 +128,12 @@
 
 ## 🖥️ 4. ViewModels (MVVM 뷰모델)
 
-`MainWindowViewModel` 은 partial 파일 13개로 나뉘어 있습니다.
+`MainWindowViewModel` 은 partial 파일 14개로 나뉘어 있습니다.
 
 | 파일명 | 역할 및 특징 |
 | :--- | :--- |
 | **[MainWindowViewModel.cs](../../muse%20dash%20bms%20editer/ViewModels/MainWindowViewModel.cs)** | 중심입니다. 헤더 · 격자 설정 바인딩, 시간축(`Timeline`), 마디 수(음원과 차트 중 큰 쪽을 바닥으로), 음원 오프셋과 자동 맞춤(`TryDetectAudioOffsetMs`), 변경 표시(`IsDirty`)와 제목 표시줄, `Dispose` 를 맡습니다. |
+| **[MainWindowViewModel.AudioEnd.cs](../../muse%20dash%20bms%20editer/ViewModels/MainWindowViewModel.AudioEnd.cs)** | 음원이 끝난 뒤에 놓인 노트의 개수와 시작 마디를 상태 표시줄에 알립니다(v0.2.26). |
 | **[MainWindowViewModel.Editing.cs](../../muse%20dash%20bms%20editer/ViewModels/MainWindowViewModel.Editing.cs)** | 노트 배치 · 삭제 · 이동(하나라도 못 가면 전부 제자리) · 마디 복제 · 키음 일괄 교체 · 선택입니다. **모든 편집이 `NotifyNotesChanged` 를 지나며**, 여기서 되돌리기 기록과 홀드 짝 재계산이 같이 돕니다. |
 | **[MainWindowViewModel.Editing.Extended.cs](../../muse%20dash%20bms%20editer/ViewModels/MainWindowViewModel.Editing.Extended.cs)** | 전체 선택(`Ctrl+A`) · 잘라내기(`Ctrl+X`) · 복사(`Ctrl+C`) · 커서 위치 붙여넣기(`Ctrl+V`) · 좌우 반전(`Ctrl+M`) · 현재 격자 정렬(`Ctrl+Q`) 및 드래그 편집을 한 번의 되돌리기 단위로 묶는 편집 배치(`Begin/CommitNoteEditBatch`)입니다. |
 | **[MainWindowViewModel.History.cs](../../muse%20dash%20bms%20editer/ViewModels/MainWindowViewModel.History.cs)** | 되돌리기 / 다시 하기 명령과 스냅샷 뜨기 · 되살리기입니다. 노트 · 키음 표 · 선택을 담고, 건반 BMS 가져오기를 되돌릴 때만 헤더 · 보존줄까지 문서 전체를 되살립니다. |
@@ -142,6 +145,7 @@
 | **[MainWindowViewModel.AutoSave.cs](../../muse%20dash%20bms%20editer/ViewModels/MainWindowViewModel.AutoSave.cs)** | 주기적 자동 저장 타이머, 비상 저장(`EmergencySave`), 복구(`RecoverAutoSave`), 외부 수정 감지(`HasExternalChange` / `ShouldNotifyExternalChange`), 설정 적용/저장을 맡습니다. |
 | **[MainWindowViewModel.Scenes.cs](../../muse%20dash%20bms%20editer/ViewModels/MainWindowViewModel.Scenes.cs)** | 구간 씬 바꾸기(`ConvertSectionToScene`)입니다. 마디 범위 안의 노트를 고른 씬의 같은 키음으로 바꾸고, 시작·복귀 씬 전환 노트를 넣습니다(새 `#WAV` 가 생겨도 되돌리기 한 칸). |
 | **[MainWindowViewModel.Speed.cs](../../muse%20dash%20bms%20editer/ViewModels/MainWindowViewModel.Speed.cs)** | 노트 속도 일괄 바꾸기(`ConvertNotesToSpeed`)입니다. 고른 노트들을 대상 속도(1~3)의 키음으로 바꾸고 필요하면 `#WAV` 정의를 추가합니다(되돌리기 한 칸). |
+| **[MainWindowViewModel.Wavs.cs](../../muse%20dash%20bms%20editer/ViewModels/MainWindowViewModel.Wavs.cs)** | 키음 목록(`WavList`), 노트 그림 백그라운드 빌드·교체(`RefreshNoteIcons` / `ReloadNoteIcons`), 키음 일괄 추가·삭제(`AddWavs` / `RemoveWavAsync`)를 맡습니다. |
 | **[ControlPanelViewModel.cs](../../muse%20dash%20bms%20editer/ViewModels/ControlPanelViewModel.cs)** | 🎛️ 컨트롤 패널입니다. `NoteStatsViewModel` 의 집계를 물려받아, 고른 레인 · 키음 줄의 노트를 격자에서 선택하고 그 자리로 스크롤하며, 미리듣기 · 번호 일괄 교체 · 확인 후 일괄 삭제를 합니다. |
 | **[NoteStatsViewModel.cs](../../muse%20dash%20bms%20editer/ViewModels/NoteStatsViewModel.cs)** | 📊 통계 창(보기 전용)입니다. 실제로 쓰인 레인 · 키음별 노트 수를 한 번의 루프로 셉니다. 집계 규칙은 여기 한 곳뿐입니다. |
 | **[NoteSearchViewModel.cs](../../muse%20dash%20bms%20editer/ViewModels/NoteSearchViewModel.cs)** | 🧰 검색 / 삭제 / 교체 창입니다. 마디 범위 · 키음 번호 범위 · 레인 · 선택 상태로 노트를 찾아 선택 · 삭제 · 번호 변경 · 마디 옮겨 복사를 합니다. |
@@ -159,7 +163,7 @@
 | **[MainWindow.axaml / .cs](../../muse%20dash%20bms%20editer/MainWindow.axaml)** | 최상위 창입니다. 메뉴 · 도구 모음 · 격자와 파형 · 오른쪽 패널(홀드 검사기, 영상, 헤더, 격자 설정, 음원 오프셋, 키음 목록) · 상태줄로 이뤄집니다. 창 전체 단축키(Ctrl+N/O/S/Z/Y, Space, Delete, 방향키, Esc), 저장 안 한 채 닫을 때의 3지선다, 보조 창을 종류당 하나만 띄우기, 가운데 버튼 스크럽, 재생 커서 따라가기를 처리합니다. |
 | **[TimelineControlBase.LoopRegion.cs](../../muse%20dash%20bms%20editer/Views/Controls/TimelineControlBase.LoopRegion.cs)** | 구간 반복 띠와 A·B 선을 격자와 파형이 같은 식으로 그립니다. 마디 위치 → 좌표는 노트와 같은 규칙(`MeasurePositionToTimeline`)입니다. 띠는 격자선 아래, 선은 격자선 위에 그려 마디선에 가리지 않게 하고, "A"/"B" 글자는 첫 레인 노트를 덮지 않도록 파형에만 씁니다. |
 | **[TimelineControlBase.cs](../../muse%20dash%20bms%20editer/Views/Controls/TimelineControlBase.cs)** | 격자와 파형이 같이 쓰는 바탕입니다. 줌 · BPM · 시간축 속성, 타임라인 길이 식(`ComputeTimelineLength` — 메인 창도 이것을 부릅니다), 격자선 열거(`EnumerateGridLines`), 음원 오프셋을 반영한 비율 변환(`AudioRatio`), 재생 커서와 BPM 변경 번쩍임을 그립니다. → [grid_specification.md](../specifications/grid_specification.md) |
-| **[NoteGridControl.cs](../../muse%20dash%20bms%20editer/Views/Controls/NoteGridControl.cs)** | 격자판과 노트를 그립니다. 홀드 · 샌드백 몸통(노랑 · 분홍)을 노트보다 먼저 그리고, 짝이 어긋난 노트에 주황 점선을 두릅니다. 좌클릭 배치(격자 스냅 on/off), 우클릭 삭제, 드래그 선택(Ctrl/Shift 로 더하기, 사각형 시간 구간만 이진 탐색)을 받습니다. 격자·노트는 **보이는 구간만** 그리고(배경 사각형은 클릭을 받아야 해서 자르지 않음), 렌더·클릭마다 `CaptureAxis()`/`CaptureNoteStyle()` 로 속성을 한 번만 읽습니다. 노트 그림 오른쪽 위에 등장 방향 삼각형을 얹고(속도 동그라미는 방향을 흐려서 뺐습니다), `ShowNoteSpeed` 가 켜져 있으면 왼쪽 위에 속도 숫자 배지를 따로 그립니다(기본 꺼짐, `settings.json` 에 저장). |
+| **[NoteGridControl.cs](../../muse%20dash%20bms%20editer/Views/Controls/NoteGridControl.cs) · [Icons](../../muse%20dash%20bms%20editer/Views/Controls/NoteGridControl.Icons.cs) · [Input](../../muse%20dash%20bms%20editer/Views/Controls/NoteGridControl.Input.cs) · [Rendering](../../muse%20dash%20bms%20editer/Views/Controls/NoteGridControl.Rendering.cs)** | 격자판과 노트를 그립니다(속성·캐시 `.cs`, 그림·배지 `.Icons.cs`, 포인터·선택·드래그 `.Input.cs`, 렌더 루프 `.Rendering.cs`). 홀드 · 샌드백 몸통(노랑 · 분홍)을 노트보다 먼저 그리고, 짝이 어긋난 노트에 주황 점선을 두릅니다. 좌클릭 배치(격자 스냅 on/off), 우클릭 삭제, 드래그 선택(Ctrl/Shift 로 더하기, 사각형 시간 구간만 이진 탐색)을 받습니다. 격자·노트는 **보이는 구간만** 그리고(배경 사각형은 클릭을 받아야 해서 자르지 않음), 렌더·클릭마다 `CaptureAxis()`/`CaptureNoteStyle()` 로 속성을 한 번만 읽습니다. 노트 그림 오른쪽 위에 등장 방향 삼각형을 얹고(속도 동그라미는 방향을 흐려서 뺐습니다), `ShowNoteSpeed` 가 켜져 있으면 왼쪽 위에 속도 숫자 배지를 따로 그립니다(기본 꺼짐, `settings.json` 에 저장). |
 | **[OggWaveformControl.cs](../../muse%20dash%20bms%20editer/Views/Controls/OggWaveformControl.cs)** | 음원 파형 막대와 마디 번호 · 초 라벨(`#003 (5.7600s)`)을 그립니다. 온셋 세로선은 판단을 흐려 지웠습니다(다시 넣지 않음). 좌클릭 · 드래그로 재생 위치를 옮깁니다. |
 | **[VideoPreviewControl.cs](../../muse%20dash%20bms%20editer/Views/Controls/VideoPreviewControl.cs)** | WebView2 창을 격자 옆에 붙여 영상을 띄우고(비디오 로드 시 지연 초기화), 가상 호스트로 로컬 파일을 열며, 재생 위치를 0.2초마다 맞춥니다. → [video_ogg_principles.md](video_ogg_principles.md) |
 | **[NumberBox.cs](../../muse%20dash%20bms%20editer/Views/Controls/NumberBox.cs)** | Avalonia 12 `NumericUpDown` 의 UIA `decimal` 예외를 우회하기 위한 숫자 입력 컨트롤입니다. |
@@ -203,7 +207,7 @@
 
 ## 🧪 7. 테스트 (`muse dash bms editer.Tests/`)
 
-xUnit + Avalonia Headless 입니다(**537개** 테스트, v0.2.3 기준). 헤드리스 창은 디스패처 스레드 하나를 공유하므로 병렬 실행을 끕니다(`AssemblyInfo.cs`, `HeadlessAppFixture.cs`, `HoldTestSupport.cs`).
+xUnit + Avalonia Headless 입니다(**714개** 테스트, v0.2.32 기준). 헤드리스 창은 디스패처 스레드 하나를 공유하므로 병렬 실행을 끕니다(`AssemblyInfo.cs`, `HeadlessAppFixture.cs`, `HoldTestSupport.cs`).
 
 | 묶음 | 파일 |
 | :--- | :--- |

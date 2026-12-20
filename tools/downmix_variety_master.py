@@ -521,7 +521,7 @@ def _default_theme(m: int) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="건반 BMS -> 뮤즈 대시 2레인 오가닉 다운믹스 CLI (v0.2.3)"
+        description="건반 BMS -> 뮤즈 대시 2레인 오가닉 다운믹스 CLI"
     )
     parser.add_argument("--input", required=True, help="원본 건반 BMS 파일 경로")
     parser.add_argument("--output", required=True, help="생성할 뮤즈 대시 hwa2.bms 경로")

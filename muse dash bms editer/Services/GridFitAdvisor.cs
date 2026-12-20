@@ -70,14 +70,19 @@ public static class GridFitAdvisor
         Advise(Measure(attacks, timeline, audioOffsetSeconds));
 
     public static AudioAttack[] FindAttacks(OggAudioData data) =>
-        FindAttacks(PreciseBpmDetector.BuildOnsetCurve(data));
+        FindAttacks(PreciseBpmDetector.BuildOnsetCurve(data), PreciseBpmDetector.GetActualHopSeconds(data.SampleRate));
 
-    public static AudioAttack[] FindAttacks(float[] curve)
+    public static AudioAttack[] FindAttacks(float[] curve) =>
+        FindAttacks(curve, PreciseBpmDetector.HopSeconds);
+
+    public static AudioAttack[] FindAttacks(float[] curve, double hopSeconds)
     {
         if (curve.Length < 3)
             return [];
 
-        var hop = PreciseBpmDetector.HopSeconds;
+        var hop = double.IsFinite(hopSeconds) && hopSeconds > 0
+            ? hopSeconds
+            : PreciseBpmDetector.HopSeconds;
         var half = Math.Max(1, (int)Math.Round(PeakHalfSeconds / hop));
 
         var candidates = new List<(int Index, float Value)>();

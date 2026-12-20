@@ -11,7 +11,7 @@
 ![.NET 10](https://img.shields.io/badge/.NET-10.0-512BD4)
 ![Avalonia 12](https://img.shields.io/badge/Avalonia_UI-12-8B44AC)
 ![Windows](https://img.shields.io/badge/platform-Windows-0078D4)
-![version](https://img.shields.io/badge/version-0.2.31-lightgrey)
+![version](https://img.shields.io/badge/version-0.2.32-lightgrey)
 ![status](https://img.shields.io/badge/status-testing-orange)
 
 > [!NOTE]
@@ -170,7 +170,7 @@
 # 실행
 dotnet run --project "muse dash bms editer/muse dash bms editer.csproj"
 
-# 테스트 (710개 단위·통합 테스트, 화면 없이 창까지 띄워 확인)
+# 테스트 (714개 단위·통합 테스트, 화면 없이 창까지 띄워 확인)
 dotnet test "muse dash bms editer.slnx"
 
 # [추천] 한 번에 빌드 (1번 개인용 + 2번 릴리즈용 둘 다 빌드)
@@ -215,7 +215,7 @@ muse dash bms editer/
 ├── ViewModels/      MVVM 뷰모델 (CommunityToolkit.Mvvm)
 ├── Views/           창과 격자·파형·영상 컨트롤
 └── Profiles/        게임별 홀드 짝 규칙 (JSON, exe 안에 포함)
-muse dash bms editer.Tests/   xUnit + Avalonia Headless 테스트 (554개)
+muse dash bms editer.Tests/   xUnit + Avalonia Headless 테스트 (714개)
 tools/                        오가닉 다운믹스 · 1:1 원형 커버 Python CLI 도구
 docs/                         설계 원리, 게임별 가이드, 계획서, 이슈 기록
 ```

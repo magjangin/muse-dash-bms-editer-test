@@ -94,7 +94,7 @@ public static partial class BmsParser
     {
         if (bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF)
         {
-            text = new UTF8Encoding(false).GetString(bytes, 3, bytes.Length - 3);
+            text = DefaultEncoding.GetString(bytes, 3, bytes.Length - 3);
             encoding = new UTF8Encoding(true);
             return true;
         }

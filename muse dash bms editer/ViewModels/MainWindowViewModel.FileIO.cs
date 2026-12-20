@@ -68,11 +68,12 @@ public sealed partial class MainWindowViewModel
                 double preciseBpm = 0;
                 AudioAttack[] foundAttacks = [];
 
+                var actualHopSeconds = PreciseBpmDetector.GetActualHopSeconds(decoded.SampleRate);
                 Parallel.Invoke(
                     () => loadedWaveform = OggPeakLoader.Load(decoded),
                     () => ibmscBpm = IbmscBpmDetector.Detect(decoded, fullBand: true),
-                    () => preciseBpm = PreciseBpmDetector.Detect(onsetCurve, PreciseBpmDetector.GetActualHopSeconds(decoded.SampleRate)),
-                    () => foundAttacks = GridFitAdvisor.FindAttacks(onsetCurve));
+                    () => preciseBpm = PreciseBpmDetector.Detect(onsetCurve, actualHopSeconds),
+                    () => foundAttacks = GridFitAdvisor.FindAttacks(onsetCurve, actualHopSeconds));
 
                 return (loadedWaveform, new OggAudioPlayer(decoded), (ibmscBpm, preciseBpm), foundAttacks);
             });
