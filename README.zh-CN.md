@@ -13,7 +13,7 @@
 ![.NET 10](https://img.shields.io/badge/.NET-10.0-512BD4)
 ![Avalonia 12](https://img.shields.io/badge/Avalonia_UI-12-8B44AC)
 ![Windows](https://img.shields.io/badge/platform-Windows-0078D4)
-![version](https://img.shields.io/badge/version-0.2.31-lightgrey)
+![version](https://img.shields.io/badge/version-0.2.32-lightgrey)
 ![status](https://img.shields.io/badge/status-testing-orange)
 
 > [!NOTE]
@@ -172,7 +172,7 @@ Muse Dash 的 BMS 规则（通道、UID、长按配对、BPM）整理在 📖 [M
 # 运行
 dotnet run --project "muse dash bms editer/muse dash bms editer.csproj"
 
-# 测试（710 个单元和集成测试，在无界面环境下连窗口一起启动确认）
+# 测试（714 个单元和集成测试，在无界面环境下连窗口一起启动确认）
 dotnet test "muse dash bms editer.slnx"
 
 # [推荐] 一键构建（同时构建 1 号个人版和 2 号发布版）
@@ -217,7 +217,7 @@ muse dash bms editer/
 ├── ViewModels/      MVVM 视图模型 (CommunityToolkit.Mvvm)
 ├── Views/           窗口以及网格、波形、视频控件
 └── Profiles/        各游戏的长按配对规则 (JSON，内嵌于 exe)
-muse dash bms editer.Tests/   xUnit + Avalonia Headless 测试 (554 个)
+muse dash bms editer.Tests/   xUnit + Avalonia Headless 测试 (714 个)
 tools/                        有机降混 · 1:1 圆形封面 Python CLI 工具
 docs/                         设计原理、各游戏指南、计划书、问题记录
 ```

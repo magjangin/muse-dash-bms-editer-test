@@ -13,7 +13,7 @@
 ![.NET 10](https://img.shields.io/badge/.NET-10.0-512BD4)
 ![Avalonia 12](https://img.shields.io/badge/Avalonia_UI-12-8B44AC)
 ![Windows](https://img.shields.io/badge/platform-Windows-0078D4)
-![version](https://img.shields.io/badge/version-0.2.31-lightgrey)
+![version](https://img.shields.io/badge/version-0.2.32-lightgrey)
 ![status](https://img.shields.io/badge/status-testing-orange)
 
 > [!NOTE]
@@ -172,7 +172,7 @@ Muse Dash の BMS ルール（チャンネル・UID・ホールドのペア・BP
 # 実行
 dotnet run --project "muse dash bms editer/muse dash bms editer.csproj"
 
-# テスト（710 件の単体・統合テスト、画面なしでウィンドウまで起動して確認）
+# テスト（714 件の単体・統合テスト、画面なしでウィンドウまで起動して確認）
 dotnet test "muse dash bms editer.slnx"
 
 # [おすすめ] 一括ビルド（1 番の個人用 + 2 番のリリース用を両方ビルド）
@@ -217,7 +217,7 @@ muse dash bms editer/
 ├── ViewModels/      MVVM ビューモデル (CommunityToolkit.Mvvm)
 ├── Views/           ウィンドウとグリッド・波形・映像コントロール
 └── Profiles/        ゲームごとのホールドのペアルール (JSON、exe に内蔵)
-muse dash bms editer.Tests/   xUnit + Avalonia Headless テスト (554 件)
+muse dash bms editer.Tests/   xUnit + Avalonia Headless テスト (714 件)
 tools/                        オーガニックダウンミックス・1:1 円形カバーの Python CLI ツール
 docs/                         設計原理、ゲーム別ガイド、計画書、課題の記録
 ```

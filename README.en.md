@@ -13,7 +13,7 @@ and **automatically converts keyboard BMS (4K/5K/7K) found online into Muse Dash
 ![.NET 10](https://img.shields.io/badge/.NET-10.0-512BD4)
 ![Avalonia 12](https://img.shields.io/badge/Avalonia_UI-12-8B44AC)
 ![Windows](https://img.shields.io/badge/platform-Windows-0078D4)
-![version](https://img.shields.io/badge/version-0.2.31-lightgrey)
+![version](https://img.shields.io/badge/version-0.2.32-lightgrey)
 ![status](https://img.shields.io/badge/status-testing-orange)
 
 > [!NOTE]
@@ -172,7 +172,7 @@ Because of how .NET single-file apps work, **the exe will not run if you rename 
 # Run
 dotnet run --project "muse dash bms editer/muse dash bms editer.csproj"
 
-# Tests (710 unit and integration tests, including headless window checks)
+# Tests (714 unit and integration tests, including headless window checks)
 dotnet test "muse dash bms editer.slnx"
 
 # [Recommended] Build everything at once (builds both #1 personal and #2 release)
@@ -217,7 +217,7 @@ muse dash bms editer/
 ├── ViewModels/      MVVM view models (CommunityToolkit.Mvvm)
 ├── Views/           Windows and grid, waveform, and video controls
 └── Profiles/        Per-game hold pairing rules (JSON, embedded in the exe)
-muse dash bms editer.Tests/   xUnit + Avalonia Headless tests (554)
+muse dash bms editer.Tests/   xUnit + Avalonia Headless tests (714)
 tools/                        Python CLI tools for organic downmix · 1:1 circle cover
 docs/                         Design principles, per-game guides, plans, issue records
 ```

@@ -28,7 +28,7 @@ We verify them one by one through actual use, and completed items are logged in 
 >   → [guides/keyboard_bms_downmix.en.md](../guides/keyboard_bms_downmix.md).
 > Tests increased to **224**, all passing (verified 2026-09-21).
 
-> 📌 **Current test count: 710, all passing** (verified 2026-12-16 via `dotnet test -c Release`, v0.2.31). The counts above (107 → 125 → 224 → 464 → 476 → 493 → 500 → 507 → 511 → 518 → 537 → 554 → 581 → 586 → 589 → 592 → 595 → 598 → 603 → 610 → 617 → 621 → 628 → 633 → 639 → 641 → 648 → 651 → 670 → 676 → 709) are historical checkpoints.
+> 📌 **Current test count: 714, all passing** (verified 2026-12-20 via `dotnet test -c Release`, v0.2.32). The counts above (107 → 125 → 224 → 464 → 476 → 493 → 500 → 507 → 511 → 518 → 537 → 554 → 581 → 586 → 589 → 592 → 595 → 598 → 603 → 610 → 617 → 621 → 628 → 633 → 639 → 641 → 648 → 651 → 670 → 676 → 709 → 710) are historical checkpoints.
 
 > ✅ **2026-09-21 addition — Downmixer follows each game's screen layout**
 > Brought in Gunvolt's left/right (`IsLeft`), Sixtar Gate: STARTRAIL's lane order, and Sixtar Gate: STARGAZER's 4 directions
