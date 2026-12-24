@@ -108,6 +108,10 @@ public partial class App : Application
                     + (logPath is null ? "" : $"\n\n기록: {logPath}"),
                     "오류");
             }
+            catch (System.Exception dialogEx)
+            {
+                System.Diagnostics.Debug.WriteLine($"[OnUiThreadException] 안내 창 표시 실패: {dialogEx}");
+            }
             finally
             {
                 _isShowingErrorNotice = false;
@@ -129,7 +133,17 @@ public partial class App : Application
             if (mainWindow.DataContext is ViewModels.MainWindowViewModel vm)
                 EmergencySave = vm.EmergencySave;
 
-            mainWindow.Opened += async (_, _) => await mainWindow.RunStartupAsync(StartupFilePath);
+            mainWindow.Opened += async (_, _) =>
+            {
+                try
+                {
+                    await mainWindow.RunStartupAsync(StartupFilePath);
+                }
+                catch (System.Exception ex)
+                {
+                    CrashLog.Write(ex, "Startup");
+                }
+            };
         }
 
         base.OnFrameworkInitializationCompleted();

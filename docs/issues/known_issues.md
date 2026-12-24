@@ -26,7 +26,7 @@
 >   → [guides/keyboard_bms_downmix.md](../guides/keyboard_bms_downmix.md).
 > 테스트는 **224개**로 늘었고, 전부 통과합니다 (2026-09-21 확인).
 
-> 📌 **현재 테스트 수: 714개, 전부 통과** (2026-12-20 `dotnet test -c Release` 확인, v0.2.32). 위의 107 → 125 → 224 → 464 → 476 → 493 → 500 → 507 → 511 → 518 → 537 → 554 → 581 → 586 → 589 → 592 → 595 → 598 → 603 → 610 → 617 → 621 → 628 → 633 → 639 → 641 → 648 → 651 → 670 → 676 → 709 → 710 는 당시 이력입니다.
+> 📌 **현재 테스트 수: 714개, 전부 통과** (2026-12-25 `dotnet test -c Release` 확인, v0.2.33). 위의 107 → 125 → 224 → 464 → 476 → 493 → 500 → 507 → 511 → 518 → 537 → 554 → 581 → 586 → 589 → 592 → 595 → 598 → 603 → 610 → 617 → 621 → 628 → 633 → 639 → 641 → 648 → 651 → 670 → 676 → 709 → 710 는 당시 이력입니다.
 
 > ✅ **2026-09-21 추가 — 다운믹서가 게임의 화면 배치를 따릅니다**
 > 원본 저장소 `bms editer` 의 `GameOracles.cs`(게임 모드 파서를 옮겨 적은 테스트 오라클)에서
@@ -346,6 +346,7 @@
 | `b784684` | — | `LaneNoteStat` 의 `LaneId` 자리에 `lane.Header` 가 들어가던 문제 → 채널 번호와 표시 이름을 따로 들고 있습니다 |
 | `b784684` | — | base-36 키음 번호 규칙이 뷰모델마다 한 벌씩 복사돼 있던 문제 → `Services/WavKey` 한 곳으로 |
 | `b784684` | — | 격자의 선택 노트 강조색을 노랑 → **빨강**으로 (드래그 선택 사각형은 노랑 그대로) |
+| `v0.2.33` | — | 풀코스 감사(v0.2.33): `OggDecoder` 손상 granule 과다 할당 방어(`MaxExpansionRatio = 128`) 및 `FileShare.ReadWrite \| FileShare.Delete` 열기 적용(생성 실패 시 스트림 즉시 해제), `App.axaml.cs` 오류 안내 `async` 콜백 재진입 예외 차단 및 시작 처리기(`RunStartupAsync`) `try/catch` 보강 |
 | `v0.2.32` | — | 풀코스 감사(v0.2.32): `GridFitAdvisor.FindAttacks` 에 실제 홉 길이(`GetActualHopSeconds`) 오버로드 추가 및 `MainWindowViewModel.FileIO` 연결(44.1kHz 곡 3분 기준 ~408ms 누적 드리프트 제거), `WavDecoder` `bitsPerSample < 8`(`bytesPerFrame <= 0`) 저비트 PCM 무음 오인 차단, `OggAudioPlayer` 무음 모드 버퍼 지연 재사용(LOH 반복 할당 제거), `KeySoundPlayer.PreloadAsync` Dispose 가드, `BmsParser.Encoding` `DefaultEncoding` 재사용, `BmsWriter.GroupConditionalBlocks` 빈 `contestedLengths` Fast Path, `tools/downmix_variety_master.py` 구버전 CLI 문구 정리 |
 | `v0.2.3` | — | 전수 감사·병목 해결·안정성/도구/빌드 개선: `KeySoundPlayer` 락 밖 믹싱/클램핑 및 0샘플 무음 폴백 차단, `WavDecoder` 44.1kHz Fast Path 및 홀수 OGG 경계 수정, `PreciseBpmDetector` 1x/2x/4x 융합 DFT 및 biquad 언롤링, `ChartTimeline` 락프리 스냅샷, `NoteIconImage` 1MB 버퍼 제거, `SceneSwap` O(1) 키 할당·`_byUid` 갱신, `BmsParser` `#IF` 분기 보존·빈 슬롯 무할당, `BmsWriter` `0.9999995` 끝점 보호·분모 Fast Path, `KeyboardChartReader` 스타트레일 `Gate` 제거·`#WAVCMD` 차단, `MuseDashKeyResolver` 속도 1~3 인식, `DownmixEngine` O(1) 홀드 검사, `HoldRoleClassifier` `UNBEATABLE` 누락 `ParityBreak` 감지, `TimelineControlBase` 고BPM 무한 루프 종료, `NoteGridControl` `AffectsMeasure` 최적화, `WavPaletteWindow` 숨겨진 `WrapPanel` 컨테이너 0개화, `VideoPreviewControl` 3중 네비게이션·무비디오 JS 할당 제거, `ClearAudio()` 통일 및 다운믹스 `CurrentFilePath` 초기화, `tools/*.py` CLI화·패리티 수정, `build_*.ps1` 2회차 삭제 크래시 수정 및 `win-x64.pubxml` 정리 |
 | `v0.2.2` | — | 오가닉 다운믹스 마스터 파이프라인(`tools/downmix_variety_master.py`) 및 1:1 원형 커버 도구(`tools/convert_circle_cover.py`) 탑재 |
