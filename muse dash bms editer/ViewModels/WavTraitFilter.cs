@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using bms_editer.Models;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -166,14 +167,14 @@ public sealed class WavTraitFilter : ObservableObject
         if (filter == All) return null;
         if (filter == "공통") return 0;
         var suffix = filter.IndexOf("번 씬", StringComparison.Ordinal);
-        return suffix > 0 && int.TryParse(filter.AsSpan(0, suffix), out var num) ? num : null;
+        return suffix > 0 && int.TryParse(filter.AsSpan(0, suffix), NumberStyles.None, CultureInfo.InvariantCulture, out var num) ? num : null;
     }
 
     private static int? ParseSpeedNumber(string filter)
     {
         if (filter == All || !filter.StartsWith("스피드", StringComparison.Ordinal))
             return null;
-        return int.TryParse(filter.AsSpan(3), out var speed) ? speed : null;
+        return int.TryParse(filter.AsSpan(3), NumberStyles.None, CultureInfo.InvariantCulture, out var speed) ? speed : null;
     }
 
     private void RaiseFilters()

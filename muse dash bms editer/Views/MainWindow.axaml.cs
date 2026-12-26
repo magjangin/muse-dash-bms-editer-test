@@ -24,6 +24,7 @@ public partial class MainWindow : Window
         // 지금 떠 있는 모드리스 보조 창(검색/통계/키음 팔레트). 종류당 하나만 띄운다.
         private readonly Dictionary<Type, Window> _toolWindows = new();
         private MainWindowViewModel? _boundVm;
+        private bool _isClosed;
         private readonly MainWindowViewModel _initialVm;
 
         public MainWindow()
@@ -35,6 +36,7 @@ public partial class MainWindow : Window
             Closing += OnWindowClosing;
             Closed += (_, _) =>
             {
+                _isClosed = true;
                 foreach (var toolWindow in _toolWindows.Values.ToArray())
                     toolWindow.Close();
 
@@ -131,7 +133,7 @@ public partial class MainWindow : Window
 
         private async void OnUserMessageRequested(string message)
         {
-            if (_isShowingMessageDialog || !IsVisible)
+            if (_isShowingMessageDialog || _isClosed || !IsVisible)
                 return;
 
             _isShowingMessageDialog = true;
@@ -303,7 +305,7 @@ public partial class MainWindow : Window
         {
             Avalonia.Threading.Dispatcher.UIThread.Post(() =>
             {
-                if (DataContext is not MainWindowViewModel vm)
+                if (_isClosed || DataContext is not MainWindowViewModel vm)
                     return;
 
                 var timelineLength = GetTimelineLength(vm);

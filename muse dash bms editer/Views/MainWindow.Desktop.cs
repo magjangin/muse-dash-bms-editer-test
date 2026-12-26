@@ -90,6 +90,9 @@ public partial class MainWindow
         {
             try
             {
+                if (_isClosed)
+                    return;
+
                 if (WindowState == WindowState.Minimized)
                     WindowState = WindowState.Normal;
 
@@ -311,7 +314,7 @@ public partial class MainWindow
     // 여러 종류를 한꺼번에 끌어다 놓아도(예: .bms + .ogg + .mp4) 빠짐없이 차례로 연다.
     private async void OnWindowDrop(object? sender, DragEventArgs e)
     {
-        if (_isHandlingDrop || DataContext is not MainWindowViewModel vm)
+        if (_isClosed || _isHandlingDrop || DataContext is not MainWindowViewModel vm)
             return;
 
         var paths = e.DataTransfer.TryGetFiles()?
@@ -378,7 +381,7 @@ public partial class MainWindow
     // 다른 프로그램에서 돌아왔을 때 차트나 OGG 음원이 밖에서 바뀌었으면 알린다.
     private async void OnWindowActivated(object? sender, EventArgs e)
     {
-        if (!_startupCompleted || _isClosingDialogOpen || _isFileDialogOpen || _isCheckingExternalChange
+        if (_isClosed || !_startupCompleted || _isClosingDialogOpen || _isFileDialogOpen || _isCheckingExternalChange
             || DataContext is not MainWindowViewModel vm)
         {
             return;

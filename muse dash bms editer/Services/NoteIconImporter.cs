@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -32,10 +33,11 @@ public static class NoteIconImporter
     // 마지막으로 가져온 폴더를 적어 두는 파일. 다음에 같은 폴더를 바로 제안하려고 쓴다.
     private static string LastSourceFile => Path.Combine(Path.GetDirectoryName(UserFolder)!, "note_icon_source.txt");
 
-    private static readonly Regex SceneFolderPattern = new(@"^장면\d\d$", RegexOptions.Compiled);
-    private static readonly Regex NotePattern = new(@"^(\d\d)(\d\d)_(road|air)(?:__(.+))?\.png$", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-    private static readonly Regex HeartNotePattern = new(@"^note_(\d+)\.png$", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-    private static readonly Regex SceneChangePattern = new(@"^scene_(\d+)\.png$", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly TimeSpan RegexTimeout = TimeSpan.FromSeconds(1);
+    private static readonly Regex SceneFolderPattern = new(@"^장면[0-9]{2}$", RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexTimeout);
+    private static readonly Regex NotePattern = new(@"^([0-9]{2})([0-9]{2})_(road|air)(?:__(.+))?\.png$", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, RegexTimeout);
+    private static readonly Regex HeartNotePattern = new(@"^note_([0-9]+)\.png$", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, RegexTimeout);
+    private static readonly Regex SceneChangePattern = new(@"^scene_([0-9]+)\.png$", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, RegexTimeout);
 
     private static readonly string[] RoadSuffixes = { "01", "07", "13" };
     private static readonly string[] AirSuffixes = { "04", "10", "16" };
@@ -288,7 +290,7 @@ public static class NoteIconImporter
         foreach (var file in pngs)
         {
             var match = pattern.Match(Path.GetFileName(file));
-            if (!match.Success || !int.TryParse(match.Groups[1].Value, out var number))
+            if (!match.Success || !int.TryParse(match.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var number))
                 continue;
 
             if (sceneChange)

@@ -17,7 +17,13 @@ internal class Program
     // 세션 번호를 붙이지 않으면 다른 계정이 먼저 띄운 에디터가 파이프를 쥐고 있어
     // 이쪽 서버가 만들어지지 않는다.
     private static readonly string SingleInstancePipeName =
-        $"MuseDashBmsEditer_IpcPipe_{System.Diagnostics.Process.GetCurrentProcess().SessionId}";
+        $"MuseDashBmsEditer_IpcPipe_{GetCurrentSessionId()}";
+
+    private static int GetCurrentSessionId()
+    {
+        using var process = System.Diagnostics.Process.GetCurrentProcess();
+        return process.SessionId;
+    }
 
     // Initialization code. Don't use any Avalonia, third-party APIs or any
     // SynchronizationContext-reliant code before AppMain is called: things aren't initialized

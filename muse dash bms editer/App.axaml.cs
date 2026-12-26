@@ -101,6 +101,9 @@ public partial class App : Application
         {
             try
             {
+                if (!owner.IsVisible)
+                    return;
+
                 await ConfirmWindow.ShowMessageAsync(
                     owner,
                     $"예상하지 못한 오류가 났습니다. 작업 내용을 먼저 저장해 주십시오.\n\n{e.Exception.Message}"
