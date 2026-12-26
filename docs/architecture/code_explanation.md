@@ -207,7 +207,7 @@
 
 ## 🧪 7. 테스트 (`muse dash bms editer.Tests/`)
 
-xUnit + Avalonia Headless 입니다(**714개** 테스트, v0.2.33 기준). 헤드리스 창은 디스패처 스레드 하나를 공유하므로 병렬 실행을 끕니다(`AssemblyInfo.cs`, `HeadlessAppFixture.cs`, `HoldTestSupport.cs`).
+xUnit + Avalonia Headless 입니다(**714개** 테스트, v0.2.34 기준). 헤드리스 창은 디스패처 스레드 하나를 공유하므로 병렬 실행을 끕니다(`AssemblyInfo.cs`, `HeadlessAppFixture.cs`, `HoldTestSupport.cs`).
 
 | 묶음 | 파일 |
 | :--- | :--- |

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using bms_editer.Models;
@@ -146,7 +147,7 @@ public sealed partial class MainWindowViewModel
                 if (nextScene != target && !decided
                     && PlaceToggle(resolver, nextScene, boundary, removed, added, warnings) is { } lane)
                 {
-                    returnToggle = $"{boundary}마디 시작 · {lane} 레인 → {int.Parse(nextScene)}번 씬";
+                    returnToggle = $"{boundary}마디 시작 · {lane} 레인 → {(int.TryParse(nextScene, NumberStyles.None, CultureInfo.InvariantCulture, out var nextNum) ? nextNum.ToString(CultureInfo.InvariantCulture) : nextScene)}번 씬";
                 }
             }
         }
@@ -220,7 +221,7 @@ public sealed partial class MainWindowViewModel
         if (freeLane is null)
         {
             warnings.Add($"{measure}마디 첫 박의 {string.Join("·", SceneToggleLanes)} 레인이 모두 차 있어 "
-                         + $"{int.Parse(scene)}번 씬 전환 노트를 넣지 못했습니다. 손으로 넣어 주세요.");
+                         + $"{(int.TryParse(scene, NumberStyles.None, CultureInfo.InvariantCulture, out var sceneNum) ? sceneNum.ToString(CultureInfo.InvariantCulture) : scene)}번 씬 전환 노트를 넣지 못했습니다. 손으로 넣어 주세요.");
             return null;
         }
 

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using bms_editer.Models;
@@ -75,8 +76,9 @@ public sealed partial class NoteSearchViewModel : OwnerObservingViewModel
         var scenes = new SortedSet<int>(SceneUid.KnownScenes);
         foreach (var wav in Owner.WavList)
         {
-            if (SceneUid.SceneOf(SceneWavResolver.TextOf(wav)) is { } zz)
-                scenes.Add(int.Parse(zz));
+            if (SceneUid.SceneOf(SceneWavResolver.TextOf(wav)) is { } zz
+                && int.TryParse(zz, NumberStyles.None, CultureInfo.InvariantCulture, out var parsedScene))
+                scenes.Add(parsedScene);
         }
 
         return scenes.Select(n => new SceneChoice(n)).ToArray();

@@ -382,22 +382,22 @@ public sealed partial class SceneWavResolver
         return null;
     }
 
-    [GeneratedRegex(@"스피드(\s*)\d")]
+    [GeneratedRegex(@"스피드(\s*)[0-9]", RegexOptions.CultureInvariant)]
     private static partial Regex SpeedValueRegex();
 
-    [GeneratedRegex(@"(?<!\d)0*(\d+)(?=\s*번\s*씬)")]
+    [GeneratedRegex(@"(?<![0-9])0*([0-9]+)(?=\s*번\s*씬)", RegexOptions.CultureInvariant)]
     private static partial Regex SceneNumberRegex();
 
-    [GeneratedRegex(@"스피드\s*\d")]
+    [GeneratedRegex(@"스피드\s*[0-9]", RegexOptions.CultureInvariant)]
     private static partial Regex LabelSpeedRegex();
 
-    [GeneratedRegex(@"(?<!\d)\d+\s*번\s*씬")]
+    [GeneratedRegex(@"(?<![0-9])[0-9]+\s*번\s*씬", RegexOptions.CultureInvariant)]
     private static partial Regex LabelSceneRegex();
 
     [GeneratedRegex(@"_dt-?[0-9.]+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex LabelDeltaRegex();
 
-    [GeneratedRegex(@"[\s_]+")]
+    [GeneratedRegex(@"[\s_]+", RegexOptions.CultureInvariant)]
     private static partial Regex LabelSeparatorRegex();
 
     // 파일명의 UID 를 갈고, 파일명과 바로 위 폴더 이름의 "N번 씬" 을 새 번호로 바꾼다.
