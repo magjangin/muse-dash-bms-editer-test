@@ -55,10 +55,11 @@ public static class OggDecoder
         // TotalSamples 는 granule 값에서 오는 "예상치"다. 맞으면 재할당이 없고,
         // 어긋나면 아래에서 늘리거나 줄인다.
         // 깨진 파일의 과대한 granule 로 디코딩 전에 수백 MB 를 잡지 않도록 압축 파일 크기의 128배로 제한한다.
-        var expectedSamples = reader.TotalSamples * channels;
-        var capacity = expectedSamples > 0 && expectedSamples < int.MaxValue / sizeof(short)
-            ? (int)Math.Min((long)expectedSamples * sizeof(short), Math.Max(4096L, stream.Length * MaxExpansionRatio))
-            : 0;
+        var totalSamples = Math.Max(0L, reader.TotalSamples);
+        var maxPreallocBytes = Math.Min((long)(int.MaxValue - 16), Math.Max(4096L, stream.Length * MaxExpansionRatio));
+        var capacity = totalSamples > 0 && totalSamples <= maxPreallocBytes / sizeof(short) / channels
+            ? (int)(totalSamples * channels * sizeof(short))
+            : (totalSamples > 0 ? (int)maxPreallocBytes : 0);
 
         var bytes = new byte[Math.Max(capacity, 4096)];
         var byteOffset = 0;
