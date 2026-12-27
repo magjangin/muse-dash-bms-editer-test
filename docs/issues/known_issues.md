@@ -26,7 +26,7 @@
 >   → [guides/keyboard_bms_downmix.md](../guides/keyboard_bms_downmix.md).
 > 테스트는 **224개**로 늘었고, 전부 통과합니다 (2026-09-21 확인).
 
-> 📌 **현재 테스트 수: 730개, 전부 통과** (2026-12-26 `dotnet test -c Release` 확인, v0.2.35). 위의 107 → 125 → 224 → 464 → 476 → 493 → 500 → 507 → 511 → 518 → 537 → 554 → 581 → 586 → 589 → 592 → 595 → 598 → 603 → 610 → 617 → 621 → 628 → 633 → 639 → 641 → 648 → 651 → 670 → 676 → 709 → 710 → 714 는 당시 이력입니다.
+> 📌 **현재 테스트 수: 732개, 전부 통과** (2026-12-27 `dotnet test -c Release` 확인, v0.2.36). 위의 107 → 125 → 224 → 464 → 476 → 493 → 500 → 507 → 511 → 518 → 537 → 554 → 581 → 586 → 589 → 592 → 595 → 598 → 603 → 610 → 617 → 621 → 628 → 633 → 639 → 641 → 648 → 651 → 670 → 676 → 709 → 710 → 714 는 당시 이력입니다.
 
 > ✅ **2026-09-21 추가 — 다운믹서가 게임의 화면 배치를 따릅니다**
 > 원본 저장소 `bms editer` 의 `GameOracles.cs`(게임 모드 파서를 옮겨 적은 테스트 오라클)에서
@@ -347,6 +347,7 @@
 | `b784684` | — | base-36 키음 번호 규칙이 뷰모델마다 한 벌씩 복사돼 있던 문제 → `Services/WavKey` 한 곳으로 |
 | `b784684` | — | 격자의 선택 노트 강조색을 노랑 → **빨강**으로 (드래그 선택 사각형은 노랑 그대로) |
 | `v0.2.33` | — | 풀코스 감사(v0.2.33): `OggDecoder` 손상 granule 과다 할당 방어(`MaxExpansionRatio = 128`) 및 `FileShare.ReadWrite \| FileShare.Delete` 열기 적용(생성 실패 시 스트림 즉시 해제), `App.axaml.cs` 오류 안내 `async` 콜백 재진입 예외 차단 및 시작 처리기(`RunStartupAsync`) `try/catch` 보강 |
+| `v0.2.36` | — | 한두 바이트만 깨진 UTF-8 채보를 파일 전체 CP949/Shift-JIS 로 읽어 저장까지 망가뜨리던 문제: `BmsParser.LooksLikeDamagedUtf8` 가 먼저 걸러 UTF-8 로 연다. 회귀 테스트 2건(총 732개) |
 | `v0.2.35` | — | 풀코스 감사(v0.2.35): `MainWindow.ToSafeFileName` Windows 예약 장치명(`CON`/`PRN`/`AUX`/`NUL`/`CONIN$`/`CONOUT$`/`COM1..9`/`LPT1..9`) 및 끝 점·공백 정규화·금지 문자 캐싱, `NoteIconImporter` 정규식 `CultureInvariant`/ASCII `[0-9]`/1초 타임아웃 및 `int.TryParse` `InvariantCulture`, `BmsParser`·`WavTraitFilter`·`MainWindow.Files` `int.TryParse` `InvariantCulture`, `App.OnUiThreadException`·`MainWindow` 창 종료 후 비동기/디스패처 콜백 레이스 가드(`_isClosed`), `Program.GetCurrentSessionId` `Process` 즉시 해제 |
 | `v0.2.34` | — | 풀코스 감사(v0.2.34): `WavSearch`·`SceneSwap` 정규식 `RegexOptions.CultureInvariant` 및 ASCII `[0-9]` 적용, `MainWindowViewModel.Scenes`·`NoteSearchViewModel` `int.TryParse(..., NumberStyles.None, CultureInfo.InvariantCulture)` 적용 |
 | `v0.2.32` | — | 풀코스 감사(v0.2.32): `GridFitAdvisor.FindAttacks` 에 실제 홉 길이(`GetActualHopSeconds`) 오버로드 추가 및 `MainWindowViewModel.FileIO` 연결(44.1kHz 곡 3분 기준 ~408ms 누적 드리프트 제거), `WavDecoder` `bitsPerSample < 8`(`bytesPerFrame <= 0`) 저비트 PCM 무음 오인 차단, `OggAudioPlayer` 무음 모드 버퍼 지연 재사용(LOH 반복 할당 제거), `KeySoundPlayer.PreloadAsync` Dispose 가드, `BmsParser.Encoding` `DefaultEncoding` 재사용, `BmsWriter.GroupConditionalBlocks` 빈 `contestedLengths` Fast Path, `tools/downmix_variety_master.py` 구버전 CLI 문구 정리 |
