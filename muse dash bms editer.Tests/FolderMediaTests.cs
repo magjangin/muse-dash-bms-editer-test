@@ -40,6 +40,16 @@ public sealed class FolderMediaTests : IDisposable
     }
 
     [Fact]
+    public void 맥_부속_파일은_고르지_않는다()
+    {
+        // 맥이 USB·네트워크 폴더에 남기는 ._song.ogg 는 이름순으로 맨 앞이라 진짜 음원 대신 골라졌다.
+        var folder = Folder("곡", "._song.ogg", "song.ogg");
+        Assert.Equal(Path.Combine(folder, "song.ogg"), FolderMedia.FindBestFile(folder, new[] { ".ogg" }));
+
+        Assert.Null(FolderMedia.FindBestFile(Folder("빈 곡", "._song.ogg"), new[] { ".ogg" }));
+    }
+
+    [Fact]
     public void 폴더_이름과_같은_파일을_먼저_고른다()
     {
         // 이름순으로는 a_preview.ogg 가 먼저지만, 폴더와 이름이 같은 쪽이 그 곡의 본 파일이다.
