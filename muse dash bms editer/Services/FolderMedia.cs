@@ -30,7 +30,8 @@ public static class FolderMedia
 
         var folderName = new DirectoryInfo(folderPath).Name;
         var candidates = Directory.EnumerateFiles(folderPath)
-            .Where(path => extensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase))
+            // 맥이 USB·네트워크 폴더에 남기는 부속 파일(._song.ogg)은 확장자가 진짜와 같고 이름순 맨 앞이라 진짜 대신 골라진다.
+            .Where(path => extensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase) && !Path.GetFileName(path).StartsWith("._", StringComparison.Ordinal))
             .OrderBy(path => Path.GetFileName(path), StringComparer.CurrentCultureIgnoreCase)
             .ToArray();
 
