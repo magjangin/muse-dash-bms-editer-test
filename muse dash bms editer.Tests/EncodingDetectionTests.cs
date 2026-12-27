@@ -50,6 +50,22 @@ public sealed class EncodingDetectionTests : IDisposable
         File.WriteAllText(path, "not really audio");
     }
 
+    [Theory]
+    [InlineData("남자를 몰라")]
+    [InlineData("アイドル")]
+    public void 한_바이트만_깨진_UTF8_차트를_옛_인코딩으로_읽지_않는다(string artist)
+    {
+        var bytes = Encoding.UTF8.GetBytes($"#TITLE 벚꽃 엔딩\r\n#ARTIST {artist}\r\n#BPM 120\r\n#00111:01\r\n").ToList();
+        bytes.RemoveAt(Encoding.UTF8.GetByteCount($"#TITLE 벚꽃 엔딩\r\n#ARTIST {artist}") - 1); // 마지막 글자의 끝 바이트
+        var path = Path.Combine(_directory, "damaged.bms");
+        File.WriteAllBytes(path, bytes.ToArray());
+
+        var parsed = BmsParser.Parse(path);
+
+        Assert.Equal("벚꽃 엔딩", parsed.Chart.Header.Title);
+        Assert.StartsWith(artist[..^1], parsed.Chart.Header.Artist);
+    }
+
     [Fact]
     public void ShiftJIS_차트는_제목도_키음도_깨지지_않는다()
     {

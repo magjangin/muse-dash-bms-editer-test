@@ -68,6 +68,10 @@ public static partial class BmsParser
         if (TryDecodeStrict(bytes, StrictUtf8, out var utf8Text))
             return (SplitLines(utf8Text), DefaultEncoding, newLine);
 
+        // UTF-8 인데 몇 바이트만 깨졌다. 옛 인코딩으로 넘기면 파일 전체가 깨진 채 열리고 저장된다.
+        if (LooksLikeDamagedUtf8(bytes))
+            return (SplitLines(DefaultEncoding.GetString(bytes)), DefaultEncoding, newLine);
+
         var (legacyLines, legacyEncoding) = DecodeLegacy(bytes, media);
         return (legacyLines, legacyEncoding, newLine);
     }
@@ -88,6 +92,44 @@ public static partial class BmsParser
             return "\r\n";
 
         return lf > 0 && bytes[lf - 1] == (byte)'\r' ? "\r\n" : "\n";
+    }
+
+    /// <summary>
+    /// UTF-8 파일의 몇 바이트만 깨진 것인지. 비ASCII 바이트의 4분의 3 넘게가 올바른 3바이트 이상 묶음(한글·가나·한자)이면 그렇게 본다.
+    /// 이런 파일을 옛 인코딩으로 읽으면 멀쩡한 글자까지 모두 깨지고, 그대로 저장하면 원본이 망가진다.
+    /// </summary>
+    internal static bool LooksLikeDamagedUtf8(byte[] bytes)
+    {
+        int total = 0, valid = 0, rareKorean = 0, korean = 0;
+        for (var i = 0; i < bytes.Length; i++)
+        {
+            var b = bytes[i];
+            if (b < 0x80)
+                continue;
+
+            var length = b switch { >= 0xC2 and <= 0xDF => 2, >= 0xE0 and <= 0xEF => 3, >= 0xF0 and <= 0xF4 => 4, _ => 1 };
+            var matched = 1;
+            while (matched < length && i + matched < bytes.Length && (bytes[i + matched] & 0xC0) == 0x80)
+                matched++;
+
+            total += matched;
+            if (length > 2 && matched == length)
+                valid += length;
+            i += matched - 1;
+        }
+
+        // CP949 로 읽어 모두 흔한 한글(완성형)이면 한국어 파일이다. UTF-8 로도 우연히 맞는 짧은 글을 거른다.
+        for (var i = 0; i < bytes.Length; i++)
+        {
+            if (bytes[i] < 0x80)
+                continue;
+            korean++;
+            if (bytes[i] < 0xA1 || (i + 1 < bytes.Length && bytes[i + 1] < 0xA1))
+                rareKorean++;
+            i++;
+        }
+
+        return korean > 0 && rareKorean > 0 && valid * 4 > total * 3;
     }
 
     private static bool TryReadByBom(byte[] bytes, out string text, out Encoding encoding)
