@@ -43,8 +43,13 @@ public static class BmsWriter
 
         AppendIfPresent(sb, "#PLAYLEVEL", level, nl);
 
-        if (double.IsFinite(chart.Header.AudioOffsetMs) && Math.Abs(chart.Header.AudioOffsetMs) > 1e-4)
-            sb.Append("#BMSEDITER_OFFSET ").Append(chart.Header.AudioOffsetMs.ToString("0.####", CultureInfo.InvariantCulture)).Append(nl);
+        // 0 은 보통 쓰지 않는다. 다만 갈래 안에 오프셋 줄이 있으면 0 이라도 블록 밖에 적는다.
+        // 블록 밖 값이 없으면 열 때 첫 갈래의 값이 대표값이 되어서, 0 을 생략하면 저장하고 다시 열 때
+        // 화면에서 0 으로 고친 값이 갈래 안의 값(예: 46.7)으로 되돌아갔다.
+        var offset = chart.Header.AudioOffsetMs;
+        var hasOffset = double.IsFinite(offset) && Math.Abs(offset) > 1e-4;
+        if (hasOffset || chart.PreservedLines.Exists(raw => raw.BranchId > 0 && BmsParser.IsAudioOffsetHeader(raw.Text)))
+            sb.Append("#BMSEDITER_OFFSET ").Append((hasOffset ? offset : 0).ToString("0.####", CultureInfo.InvariantCulture)).Append(nl);
 
         // 에디터가 다루지 않는 헤더(#TOTAL, #STAGEFILE, #BPMxx, #STOPxx, #BMPxx 등)를
         // 읽어들인 원문 그대로 되돌려 놓는다. 없으면 저장할 때마다 사라진다.
@@ -58,7 +63,10 @@ public static class BmsWriter
 
         var keyWidth = ComputeKeyWidth(chart, wavItems);
         var emptySlot = new string('0', keyWidth);
-        var outputDirectory = Path.GetDirectoryName(Path.GetFullPath(outputFilePath)) ?? "";
+        // 저장할 자리를 모르면(빈 경로) 상대 경로를 만들 기준이 없다. 그때는 키음에 적힌 경로를 그대로 쓴다.
+        var outputDirectory = string.IsNullOrWhiteSpace(outputFilePath)
+            ? ""
+            : Path.GetDirectoryName(Path.GetFullPath(outputFilePath)) ?? "";
 
         // 갈래 안에서만 정의된 키음은 아래 조건 구역에서 원래 자리에 쓴다. 자리 줄이 없으면(되돌리기 등) 여기에 쓴다.
         var conditionalWavKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -75,7 +83,7 @@ public static class BmsWriter
         // 재생과 파일이 서로 다른 파일을 가리키게 된다.
         var uniqueWavItems = wavItems
             .Where(w => !w.IsConditional || !conditionalWavKeys.Contains(w.Key))
-            .Select(w => (PaddedKey: w.Key.PadLeft(keyWidth, '0'), Item: w))
+            .Select(w => (PaddedKey: (w.Key ?? "").PadLeft(keyWidth, '0'), Item: w))
             .GroupBy(x => x.PaddedKey, StringComparer.OrdinalIgnoreCase)
             .Select(g => g.Last())
             .OrderBy(x => x.PaddedKey, StringComparer.OrdinalIgnoreCase);
@@ -139,7 +147,9 @@ public static class BmsWriter
 
         var branchOpeners = BuildBranchOpeners(chart.PreservedLines);
 
+        // 자리가 숫자가 아닌 노트(NaN·무한대)는 적을 칸이 없다. 0번 칸으로 보내면 엉뚱한 자리에 노트가 생긴다.
         var groups = chart.Notes
+            .Where(n => double.IsFinite(n.Position))
             .GroupBy(n => (n.Measure, n.BranchId, n.LaneId))
             .OrderBy(g => g.Key.Measure)
             .ThenBy(g => g.Key.BranchId)
@@ -336,10 +346,10 @@ public static class BmsWriter
         var width = 2;
 
         foreach (var wav in wavItems)
-            width = Math.Max(width, wav.Key.Length);
+            width = Math.Max(width, wav.Key?.Length ?? 0);
 
         foreach (var note in chart.Notes)
-            width = Math.Max(width, note.WavKey.Length);
+            width = Math.Max(width, note.WavKey?.Length ?? 0);
 
         // BMS 규격상 키는 2자리 아니면 3자리다.
         return Math.Clamp(width, 2, 3);
@@ -426,7 +436,7 @@ public static class BmsWriter
         foreach (var note in notes)
         {
             var index = Math.Clamp((int)Math.Round(note.Position * resolution), 0, resolution - 1);
-            var code = note.WavKey;
+            var code = note.WavKey ?? "";
             var formatted = code.Length >= keyWidth ? code.Substring(0, keyWidth) : code.PadLeft(keyWidth, '0');
 
             string[]? targetSlots = null;
@@ -511,7 +521,7 @@ public static class BmsWriter
 
     private static string MakeRelativePath(string baseDirectory, string targetPath)
     {
-        if (string.IsNullOrEmpty(targetPath))
+        if (string.IsNullOrEmpty(baseDirectory) || string.IsNullOrEmpty(targetPath))
             return targetPath;
 
         try
