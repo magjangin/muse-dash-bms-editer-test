@@ -102,7 +102,7 @@ public static class KeyboardChartReader
                     title = value;
                     break;
                 case "BPM":
-                    if (double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed) && parsed > 0)
+                    if (double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed) && double.IsFinite(parsed) && parsed > 0)
                         bpm = parsed;
                     break;
             }

@@ -56,6 +56,9 @@ public static partial class BmsParser
     [GeneratedRegex(@"^#BMSEDITER_OFFSET\s+([-+0-9\.]+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex AudioOffsetRegex();
 
+    // 저장하는 쪽(BmsWriter)이 갈래 안에 오프셋 줄이 있는지 볼 때 쓴다.
+    internal static bool IsAudioOffsetHeader(string line) => AudioOffsetRegex().IsMatch(line.Trim());
+
     // 마디는 보통 세 자리지만, 규격을 넘겨 네 자리를 쓰는 차트가 실제로 있다.
     // 세 자리로만 받으면 해석에 실패해서 "에디터가 모르는 줄"이 되고,
     // 저장할 때 데이터 줄이 아니라 파일 맨 위 헤더 블록으로 끌려 올라갔다.
@@ -242,6 +245,22 @@ public static partial class BmsParser
 
             maxMeasure = Math.Max(maxMeasure, measureNum);
 
+            // 데이터에 영숫자 아닌 글자가 섞인 줄(#00113:0101 뒤에 붙은 글, 01 02 처럼 띄어 쓴 데이터)은
+            // 노트로 읽지 않고 원문 그대로 둔다. 예전에는 두 자리씩 잘라 "0 " 같은 번호의 노트를 만들어서,
+            // 저장하면 그 노트가 다시 써지고 마지막 글자까지 잘려 원래 노트가 사라졌다.
+            // 원문 그대로 두면 게임이 그 줄을 읽는 방식도 바뀌지 않는다.
+            if (!IsPlainData(dataStr))
+            {
+                chart.PreservedLines.Add(new BmsRawLine
+                {
+                    Text = line,
+                    Measure = measureNum,
+                    Order = lineIndex,
+                    BranchId = branches.Current,
+                });
+                continue;
+            }
+
             // 데이터 자르기 단위 크기 결정 (2자리 또는 3자리)
             var chunkSize = DetermineChunkSize(dataStr, has3DigitWav, headers.Has2DigitWav, chart.WavTable);
 
@@ -276,6 +295,17 @@ public static partial class BmsParser
         chart.Header.Bpm = headers.Bpm ?? 120.0;
         chart.MeasureCount = measureCount;
         return new BmsParseResult(chart, wavItems, encoding);
+    }
+
+    private static bool IsPlainData(string data)
+    {
+        foreach (var c in data)
+        {
+            if (!char.IsAsciiLetterOrDigit(c))
+                return false;
+        }
+
+        return true;
     }
 
     // #BASE 62 는 번호의 대소문자를 구분한다(aa 와 AA 가 다른 키음). 에디터는 36진 번호만 알아서 전부 대문자로 읽는다.
