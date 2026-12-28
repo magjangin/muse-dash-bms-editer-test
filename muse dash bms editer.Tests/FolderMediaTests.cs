@@ -84,4 +84,30 @@ public sealed class FolderMediaTests : IDisposable
     {
         Assert.Null(FolderMedia.FindBestFile(Path.Combine(_root, "없는 폴더"), FolderMedia.ChartExtensions));
     }
+
+    // 열어 둔 사이에 권한이 막히거나 USB 가 빠진 폴더에서 예외가 그대로 올라오던 것
+    [Fact]
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    public void 읽을_권한이_없는_폴더는_없음으로_본다()
+    {
+        var folder = Folder("잠긴 곡", "song.ogg");
+        var info = new DirectoryInfo(folder);
+        var rule = new System.Security.AccessControl.FileSystemAccessRule(
+            System.Security.Principal.WindowsIdentity.GetCurrent().User!,
+            System.Security.AccessControl.FileSystemRights.ListDirectory,
+            System.Security.AccessControl.AccessControlType.Deny);
+
+        var security = info.GetAccessControl();
+        security.AddAccessRule(rule);
+        info.SetAccessControl(security);
+        try
+        {
+            Assert.Null(FolderMedia.FindBestFile(folder, FolderMedia.AudioExtensions));
+        }
+        finally
+        {
+            security.RemoveAccessRule(rule);
+            info.SetAccessControl(security);
+        }
+    }
 }
