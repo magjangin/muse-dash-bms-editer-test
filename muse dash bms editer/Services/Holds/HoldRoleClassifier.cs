@@ -36,7 +36,7 @@ internal static class HoldRoleClassifier
                 if (!wavTexts.TryGetValue(note.WavKey, out var text) || string.IsNullOrEmpty(text))
                     return (HoldRole.None, HoldRole.None);
 
-                if (role.RequiredKeyword.Length > 0 && !ContainsIgnoreCase(text, role.RequiredKeyword))
+                if (role.RequiredKeyword.Length > 0 && !ContainsAnyKeyword(text, role.RequiredKeyword))
                     return (HoldRole.None, HoldRole.None);
 
                 var isHead = role.HeadKeywords.Any(k => ContainsIgnoreCase(text, k));
@@ -130,6 +130,11 @@ internal static class HoldRoleClassifier
         return head == tail ? HoldRole.None : head ? HoldRole.Head : HoldRole.Tail;
     }
 
+    // "hold|홀드"처럼 | 로 나눈 낱말 중 하나만 있으면 된다. 파일 이름에는 | 를 쓸 수 없어 헷갈릴 일이 없다.
+    private static bool ContainsAnyKeyword(string text, string keywords) =>
+        keywords.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Any(k => ContainsIgnoreCase(text, k));
+
     private static bool ContainsIgnoreCase(string text, string keyword) =>
         keyword.Length > 0 && text.IndexOf(keyword, StringComparison.OrdinalIgnoreCase) >= 0;
 }
@@ -220,6 +225,8 @@ internal static class UidTypeResolver
         return type;
     }
 
-    private static string? Slice(string text, int offset, int length) =>
-        offset >= 0 && length > 0 && offset + length <= text.Length ? text.Substring(offset, length) : null;
+    // offset·length 는 사용자가 고칠 수 있는 프로파일 JSON 에서 온다. int 로 더하면 아주 큰 값에서 넘쳐 음수가 되어
+    // 검사를 통과하고 Substring 이 던졌다. long 으로 더한다.
+    internal static string? Slice(string text, int offset, int length) =>
+        offset >= 0 && length > 0 && (long)offset + length <= text.Length ? text.Substring(offset, length) : null;
 }

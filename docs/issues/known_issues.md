@@ -26,7 +26,7 @@
 >   → [guides/keyboard_bms_downmix.md](../guides/keyboard_bms_downmix.md).
 > 테스트는 **224개**로 늘었고, 전부 통과합니다 (2026-09-21 확인).
 
-> 📌 **현재 테스트 수: 754개, 전부 통과** (2026-12-27 `dotnet test -c Release` 확인, v0.2.38). 위의 107 → 125 → 224 → 464 → 476 → 493 → 500 → 507 → 511 → 518 → 537 → 554 → 581 → 586 → 589 → 592 → 595 → 598 → 603 → 610 → 617 → 621 → 628 → 633 → 639 → 641 → 648 → 651 → 670 → 676 → 709 → 710 → 714 는 당시 이력입니다.
+> 📌 **현재 테스트 수: 767개, 전부 통과** (2026-12-28 `dotnet test -c Release` 확인, v0.2.39). 위의 107 → 125 → 224 → 464 → 476 → 493 → 500 → 507 → 511 → 518 → 537 → 554 → 581 → 586 → 589 → 592 → 595 → 598 → 603 → 610 → 617 → 621 → 628 → 633 → 639 → 641 → 648 → 651 → 670 → 676 → 709 → 710 → 714 는 당시 이력입니다.
 
 > ✅ **2026-09-21 추가 — 다운믹서가 게임의 화면 배치를 따릅니다**
 > 원본 저장소 `bms editer` 의 `GameOracles.cs`(게임 모드 파서를 옮겨 적은 테스트 오라클)에서
@@ -348,6 +348,7 @@
 | `b784684` | — | 격자의 선택 노트 강조색을 노랑 → **빨강**으로 (드래그 선택 사각형은 노랑 그대로) |
 | `v0.2.33` | — | 풀코스 감사(v0.2.33): `OggDecoder` 손상 granule 과다 할당 방어(`MaxExpansionRatio = 128`) 및 `FileShare.ReadWrite \| FileShare.Delete` 열기 적용(생성 실패 시 스트림 즉시 해제), `App.axaml.cs` 오류 안내 `async` 콜백 재진입 예외 차단 및 시작 처리기(`RunStartupAsync`) `try/catch` 보강 |
 | `v0.2.37` | — | 형제 도구 `bms editer` 의 무작위 입력 시험을 옮겨 찾은 문제 세 가지. ① 데이터에 영숫자 아닌 글자가 섞인 줄(`#00113:01 02`, 뒤에 글이 붙은 줄)을 두 글자씩 잘라 엉뚱한 번호의 노트로 읽고, 저장하면 원래 노트가 사라지던 것(`BmsParser.IsPlainData`, 이제 원문 그대로 보관). ② 조건 블록 안에 `#BMSEDITER_OFFSET` 이 있는 차트에서 오프셋을 0 으로 고쳐 저장하면 다시 열 때 갈래 안의 값으로 되돌아가던 것. ③ 건반 BMS 의 `#BPM Infinity` 를 그대로 받던 것. 옮긴 무작위 시험 5묶음을 함께 넣었다(총 753개) |
+| `v0.2.39` | — | 홀드 이름 표가 게임 모드와 달라 다른 모드에서 온 건반 차트(`hold 시작.wav`·`홀드 끝.wav`)의 롱노트를 못 알아보던 것(DEFLATE·STARGAZER 프로파일). `requiredKeyword`는 `\|`로 여러 낱말을 받는다. 프로파일 JSON의 아주 큰 자릿수에서 `Slice`가 예외를 내던 것(원본 `bms editer`에만 고쳐져 있었다). 회귀 테스트 13건 |
 | `v0.2.38` | — | 맥에서 옮긴 곡 폴더의 부속 파일(`._song.ogg`)이 이름순 맨 앞이라 진짜 음원·영상 대신 자동으로 골라지던 것(`FolderMedia`). 부속 파일은 건너뛴다. |
 | `v0.2.36` | — | 한두 바이트만 깨진 UTF-8 채보를 파일 전체 CP949/Shift-JIS 로 읽어 저장까지 망가뜨리던 문제: `BmsParser.LooksLikeDamagedUtf8` 가 먼저 걸러 UTF-8 로 연다. 회귀 테스트 2건(총 732개) |
 | `v0.2.35` | — | 풀코스 감사(v0.2.35): `MainWindow.ToSafeFileName` Windows 예약 장치명(`CON`/`PRN`/`AUX`/`NUL`/`CONIN$`/`CONOUT$`/`COM1..9`/`LPT1..9`) 및 끝 점·공백 정규화·금지 문자 캐싱, `NoteIconImporter` 정규식 `CultureInvariant`/ASCII `[0-9]`/1초 타임아웃 및 `int.TryParse` `InvariantCulture`, `BmsParser`·`WavTraitFilter`·`MainWindow.Files` `int.TryParse` `InvariantCulture`, `App.OnUiThreadException`·`MainWindow` 창 종료 후 비동기/디스패처 콜백 레이스 가드(`_isClosed`), `Program.GetCurrentSessionId` `Process` 즉시 해제 |
