@@ -17,8 +17,8 @@
       "channels": [ "16", "11", "12", "13", "14" ],
       "role": {
         "type": "FileNameKeyword",
-        "headKeywords": [ "홀드 시작", "홀드시작", "hold start", "holdstart", "hold_start", "ln start", "lnstart" ],
-        "tailKeywords": [ "홀드 끝", "홀드끝", "hold end", "holdend", "hold_end", "ln end", "lnend" ],
+        "headKeywords": [ "홀드 시작", "홀드시작", "hold 시작", "hold시작", "hold_시작", "hold start", "holdstart", "hold_start", "ln start", "lnstart" ],
+        "tailKeywords": [ "홀드 끝", "홀드끝", "hold 끝", "hold끝", "hold_끝", "hold end", "holdend", "hold_end", "ln end", "lnend" ],
         "tailFirst": true
       },
       "policy": "NearestUnconsumedTail",

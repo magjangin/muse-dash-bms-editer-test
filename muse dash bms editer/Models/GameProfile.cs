@@ -148,7 +148,7 @@ public sealed class HoldRoleRule
     public List<string> HeadKeys { get; set; } = new();
     public List<string> TailKeys { get; set; } = new();
 
-    // FileNameKeyword. 모두 부분 일치다.
+    // FileNameKeyword. 모두 부분 일치다. RequiredKeyword 는 "hold|홀드"처럼 | 로 여러 낱말을 적을 수 있다(하나만 있으면 된다).
     public string RequiredKeyword { get; set; } = "";
     public List<string> HeadKeywords { get; set; } = new();
     public List<string> TailKeywords { get; set; } = new();
