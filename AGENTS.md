@@ -42,3 +42,4 @@
 - `Styles/Hwa.axaml`은 도구 31곳이 함께 쓰는 공통 모양이다(버튼·탭 크기, 카드, 순서 번호, 빈 목록 안내). **이 저장소에서만 고치지 말 것.** 이 도구에만 필요한 모양은 `App.axaml`이나 화면 파일에 둔다. 강조색과 바탕색은 `App.axaml`의 `FluentTheme.Palettes`에 있다.
 - 빈 목록에는 다음에 할 일을 적는다(`StackPanel Classes="empty"`). 목록 항목 수 바인딩은 `IsVisible="{Binding !#목록이름.ItemCount}"`.
 - 화면 확인은 Avalonia.Headless로 실제 앱을 창 없이 띄워 그림으로 뽑아서 했다(어두운 테마). 마우스로 직접 눌러 보는 실기는 하지 않았다.
+- **UI 재진입·종료 레이스 가드 (2026-12-31):** `OnReloadOggClick`·`OnAddWavClick`·`OnImportKeysoundsClick`에 `_isFileDialogOpen` 및 `_isClosed` 가드를, `WavPaletteWindow.OnAddWavClick`에 `_isAddingWav` 가드를 추가했습니다.

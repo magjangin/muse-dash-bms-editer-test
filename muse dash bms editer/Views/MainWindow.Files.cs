@@ -62,17 +62,22 @@ public partial class MainWindow
 
         private async void OnReloadOggClick(object? sender, RoutedEventArgs e)
         {
-            if (_isFileDialogOpen || DataContext is not MainWindowViewModel vm || !vm.HasOggLoaded)
+            if (_isClosed || _isFileDialogOpen || DataContext is not MainWindowViewModel vm || !vm.HasOggLoaded)
                 return;
 
+            _isFileDialogOpen = true;
             try
             {
-                if (!await vm.ReloadOggAsync(preserveCursor: true))
+                if (!await vm.ReloadOggAsync(preserveCursor: true) && !_isClosed)
                     await ConfirmWindow.ShowMessageAsync(this, $"OGG를 다시 불러오지 못했습니다.\n\n{vm.LastErrorMessage}", "OGG 재로드 실패");
             }
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"[OnReloadOggClick] {ex}");
+            }
+            finally
+            {
+                _isFileDialogOpen = false;
             }
         }
 
@@ -525,9 +530,10 @@ public partial class MainWindow
 
         private async void OnAddWavClick(object? sender, RoutedEventArgs e)
         {
-            if (DataContext is not MainWindowViewModel vm)
+            if (_isClosed || _isFileDialogOpen || DataContext is not MainWindowViewModel vm)
                 return;
 
+            _isFileDialogOpen = true;
             try
             {
                 var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
@@ -546,17 +552,21 @@ public partial class MainWindow
                     .Select(p => p!)
                     .ToArray();
 
-                if (paths.Length == 0)
+                if (paths.Length == 0 || _isClosed)
                     return;
 
                 // 예전에는 실패해도 아무 표시가 없어서, 키음이 한도를 넘으면 조용히 아무 일도 안 났다.
                 vm.AddWavs(paths);
-                if (vm.LastErrorMessage is not null)
+                if (vm.LastErrorMessage is not null && !_isClosed)
                     await ConfirmWindow.ShowMessageAsync(this, $"키음을 추가하지 못했습니다.\n\n{vm.LastErrorMessage}", "키음 추가 실패");
             }
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"[OnAddWavClick] {ex}");
+            }
+            finally
+            {
+                _isFileDialogOpen = false;
             }
         }
 

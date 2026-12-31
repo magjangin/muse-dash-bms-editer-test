@@ -455,9 +455,10 @@ public partial class MainWindow
 
     private async void OnImportKeysoundsClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not MainWindowViewModel vm)
+        if (_isClosed || _isFileDialogOpen || DataContext is not MainWindowViewModel vm)
             return;
 
+        _isFileDialogOpen = true;
         try
         {
             var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
@@ -471,7 +472,7 @@ public partial class MainWindow
             });
 
             var path = files.FirstOrDefault()?.TryGetLocalPath();
-            if (path is null)
+            if (path is null || _isClosed)
                 return;
 
             // 표를 통째로 갈아끼우므로 같은 번호의 노트가 다른 소리를 가리키게 될 수 있다.
@@ -480,6 +481,9 @@ public partial class MainWindow
             {
                 return;
             }
+
+            if (_isClosed)
+                return;
 
             var count = vm.ImportKeysoundsFrom(path);
             await ConfirmWindow.ShowMessageAsync(
@@ -492,6 +496,10 @@ public partial class MainWindow
         catch (Exception ex)
         {
             System.Diagnostics.Debug.WriteLine($"[OnImportKeysoundsClick] {ex}");
+        }
+        finally
+        {
+            _isFileDialogOpen = false;
         }
     }
 
