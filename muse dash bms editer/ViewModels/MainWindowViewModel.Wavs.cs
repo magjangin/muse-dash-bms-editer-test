@@ -26,6 +26,9 @@ public sealed partial class MainWindowViewModel
     // "노트 그림 가져오기" 뒤에 호출한다. 이미 읽어 둔 그림을 버리고 폴더에서 다시 읽는다.
     public void ReloadNoteIcons()
     {
+        if (_disposed)
+            return;
+
         // 지금 화면에 걸린 그림을 먼저 닫으면, 새 그림이 올 때까지의 렌더가 닫힌 비트맵을 집는다.
         _retiredNoteIconCatalogs.Add(_noteIconCatalog);
         _noteIconCatalog = new NoteIconCatalog(NoteIconCatalog.DefaultFolder, NoteIconImporter.UserFolder);
