@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using bms_editer.Models;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -17,6 +19,8 @@ public sealed partial class WavPaletteViewModel : OwnerObservingViewModel
 {
     [ObservableProperty] private string _filter = string.Empty;
     [ObservableProperty] private IReadOnlyList<BmsWavItem> _items = Array.Empty<BmsWavItem>();
+    private CancellationTokenSource? _filterDebounceCts;
+    private bool _disposed;
 
     // 팔레트에서 색을 고르면 바로 소리가 나야 붓을 고르는 느낌이 난다.
     [ObservableProperty] private bool _previewOnSelect = true;
@@ -87,7 +91,52 @@ public sealed partial class WavPaletteViewModel : OwnerObservingViewModel
             ? $"키음 {TotalCount}개"
             : $"{Items.Count} / {TotalCount}개 표시 중";
 
-    partial void OnFilterChanged(string value) => Refresh();
+    partial void OnFilterChanged(string value) => DebounceRefresh(value);
+
+    private void CancelFilterDebounce()
+    {
+        var prev = Interlocked.Exchange(ref _filterDebounceCts, null);
+        if (prev is null)
+            return;
+
+        try { prev.Cancel(); }
+        catch (ObjectDisposedException) { }
+    }
+
+    private async void DebounceRefresh(string filter)
+    {
+        CancelFilterDebounce();
+        if (_disposed)
+            return;
+
+        if (Owner.WavList.Count < 100 || SynchronizationContext.Current is null || string.IsNullOrEmpty(filter))
+        {
+            Refresh();
+            return;
+        }
+
+        var cts = new CancellationTokenSource();
+        _filterDebounceCts = cts;
+        try
+        {
+            await Task.Delay(120, cts.Token);
+            if (!_disposed && ReferenceEquals(_filterDebounceCts, cts))
+                Refresh();
+        }
+        catch (OperationCanceledException) { }
+        catch (ObjectDisposedException) { }
+        finally
+        {
+            Interlocked.CompareExchange(ref _filterDebounceCts, null, cts);
+            cts.Dispose();
+        }
+    }
+
+    protected override void OnDispose()
+    {
+        _disposed = true;
+        CancelFilterDebounce();
+    }
 
     partial void OnItemsChanged(IReadOnlyList<BmsWavItem> value)
     {
