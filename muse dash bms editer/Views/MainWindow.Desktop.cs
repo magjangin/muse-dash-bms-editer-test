@@ -352,11 +352,16 @@ public partial class MainWindow
                 return;
             }
 
+            var document = vm.DocumentGeneration;
             if (oggPath is not null)
             {
-                if (!await vm.LoadOggAsync(oggPath))
+                if (await vm.LoadOggAsync(oggPath) == OggLoadResult.Failed)
                     await ConfirmWindow.ShowMessageAsync(this, $"OGG를 불러오지 못했습니다.\n\n{vm.LastErrorMessage}", "OGG 로드 실패");
             }
+
+            // 음원을 읽는 사이 다른 문서를 열었으면, 같이 놓은 영상·키음을 그 문서에 붙이지 않는다.
+            if (_isClosed || document != vm.DocumentGeneration)
+                return;
 
             if (videoPath is not null)
                 vm.LoadVideo(videoPath);
@@ -414,7 +419,7 @@ public partial class MainWindow
                     this,
                     $"'{oggName}' 음원이 다른 프로그램에서 바뀌었습니다.\n다시 불러올까요?\n\n파형과 자동 BPM 분석이 새 음원으로 갱신됩니다.",
                     "음원이 바뀜")
-                    && !await vm.ReloadOggAsync(preserveCursor: true))
+                    && await vm.ReloadOggAsync(preserveCursor: true) == OggLoadResult.Failed)
                 {
                     await ConfirmWindow.ShowMessageAsync(this, $"OGG를 다시 불러오지 못했습니다.\n\n{vm.LastErrorMessage}", "OGG 재로드 실패");
                 }

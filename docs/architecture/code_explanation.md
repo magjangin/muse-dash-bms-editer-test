@@ -53,6 +53,7 @@
 | 파일명 | 역할 및 핵심 기술 |
 | :--- | :--- |
 | **[BmsParser.cs](../../muse%20dash%20bms%20editer/Services/BmsParser.cs)** | BMS 파일을 `BmsChart` 로 읽습니다. 바이트로 한 번만 읽고 BOM → UTF-8(엄격) → CP932/CP949 순으로 인코딩을 가립니다(`#WAV` 파일명이 폴더에 실제로 있는지가 1순위 증거). 2자리/3자리 키음 배치를 가리고, 편집 레인이 아닌 줄은 원문 보존줄로 남기면서 `#xxx02`·`#xxx03`·`#xxx08` 은 시간축용으로 따로 읽습니다. 조건 제어 줄은 `BranchTracker` 가 따라가며 줄마다 갈래 번호를 붙입니다(`#IF`~`#ENDIF`, `#SWITCH` 안에서는 `#CASE` 마다 앞 갈래를 닫고 새 갈래). 다운믹서가 같은 인코딩 판별을 쓰도록 `ReadLinesForAnalysis` 를 엽니다. |
+| **[BmsParser.Data.cs](../../muse%20dash%20bms%20editer/Services/BmsParser.Data.cs)** | `Parse()` 의 2단계입니다. 데이터 줄을 노트·시간축 값·보존 줄로 푸는 `DataReader` 가 있습니다. 2자리/3자리 키 폭도 여기서 가립니다. |
 | **[BmsParser.ControlFlow.cs](../../muse%20dash%20bms%20editer/Services/BmsParser.ControlFlow.cs)** | `BmsParser` 에서 분리한 조건 제어문(`BranchTracker`) 추적기입니다. `#IF`~`#ENDIF`·`#SWITCH`/`#CASE`/`#DEF`/`#ENDSW` 의 갈래 번호를 1·2단계가 같이 씁니다. |
 | **[BmsParser.Encoding.cs](../../muse%20dash%20bms%20editer/Services/BmsParser.Encoding.cs)** | `BmsParser` 에서 분리한 인코딩 감지(BOM → 엄격 UTF-8 → CP932/CP949)와 줄바꿈 감지·`ReadLinesForAnalysis` 입니다. |
 | **[BmsParser.Headers.cs](../../muse%20dash%20bms%20editer/Services/BmsParser.Headers.cs)** | 1단계 헤더 읽기(`HeaderReader`). 조건 블록 갈래 안의 헤더는 원문을 그 자리에 보존하고(`BmsRawLine.Wav`), 화면·재생에는 블록 밖 값 → 없으면 첫 갈래 값을 씁니다(v0.2.20). |
@@ -207,7 +208,7 @@
 
 ## 🧪 7. 테스트 (`muse dash bms editer.Tests/`)
 
-xUnit + Avalonia Headless 입니다(**768개** 테스트, v0.2.39 기준). 헤드리스 창은 디스패처 스레드 하나를 공유하므로 병렬 실행을 끕니다(`AssemblyInfo.cs`, `HeadlessAppFixture.cs`, `HoldTestSupport.cs`).
+xUnit + Avalonia Headless 입니다(**771개** 테스트, v0.2.40 기준). 헤드리스 창은 디스패처 스레드 하나를 공유하므로 병렬 실행을 끕니다(`AssemblyInfo.cs`, `HeadlessAppFixture.cs`, `HoldTestSupport.cs`).
 
 | 묶음 | 파일 |
 | :--- | :--- |

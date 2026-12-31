@@ -28,6 +28,30 @@ public static class BmsWriter
         var sb = new StringBuilder(estimatedBytes);
         var nl = string.IsNullOrEmpty(chart.NewLine) ? "\r\n" : chart.NewLine;
 
+        AppendHeader(sb, chart, title, artist, genre, bpm, player, rank, level, nl);
+        sb.Append(nl);
+
+        var keyWidth = ComputeKeyWidth(chart, wavItems);
+        // 저장할 자리를 모르면(빈 경로) 상대 경로를 만들 기준이 없다. 그때는 키음에 적힌 경로를 그대로 쓴다.
+        var outputDirectory = string.IsNullOrWhiteSpace(outputFilePath)
+            ? ""
+            : Path.GetDirectoryName(Path.GetFullPath(outputFilePath)) ?? "";
+
+        AppendWavDefinitions(sb, chart, wavItems, keyWidth, outputDirectory, nl);
+        sb.Append(nl);
+
+        var data = new DataSection();
+        CollectPreservedLines(chart, wavItems, keyWidth, outputDirectory, data);
+        CollectNoteLines(chart, keyWidth, data);
+        AppendDataLines(sb, data, nl);
+
+        return sb.ToString();
+    }
+
+    private static void AppendHeader(
+        StringBuilder sb, BmsChart chart, string title, string artist, string genre,
+        double bpm, int player, int rank, string level, string nl)
+    {
         // 값이 빈 헤더는 아예 쓰지 않는다.
         // 예전에는 무조건 다 써서, 세 줄짜리 차트를 열었다 저장하면 원본에 없던
         // `#TITLE `·`#GENRE `·`#PLAYLEVEL ` 같은 빈 줄이 붙어 열한 줄이 됐다.
@@ -58,16 +82,11 @@ public static class BmsWriter
             if (!raw.IsData)
                 sb.Append(raw.Text).Append(nl);
         }
+    }
 
-        sb.Append(nl);
-
-        var keyWidth = ComputeKeyWidth(chart, wavItems);
-        var emptySlot = new string('0', keyWidth);
-        // 저장할 자리를 모르면(빈 경로) 상대 경로를 만들 기준이 없다. 그때는 키음에 적힌 경로를 그대로 쓴다.
-        var outputDirectory = string.IsNullOrWhiteSpace(outputFilePath)
-            ? ""
-            : Path.GetDirectoryName(Path.GetFullPath(outputFilePath)) ?? "";
-
+    private static void AppendWavDefinitions(
+        StringBuilder sb, BmsChart chart, IReadOnlyList<BmsWavItem> wavItems, int keyWidth, string outputDirectory, string nl)
+    {
         // 갈래 안에서만 정의된 키음은 아래 조건 구역에서 원래 자리에 쓴다. 자리 줄이 없으면(되돌리기 등) 여기에 쓴다.
         var conditionalWavKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var raw in chart.PreservedLines)
@@ -92,20 +111,27 @@ public static class BmsWriter
         {
             sb.Append("#WAV").Append(key).Append(' ').Append(ResolveOutputPath(wav, outputDirectory)).Append(nl);
         }
-        sb.Append(nl);
+    }
 
-        var laneOrder = BuildLaneOrder(chart.Lanes);
-
-        // 데이터 줄은 두 갈래로 모은다.
-        //   * 조건 밖의 줄: 마디 순서로 정렬한다. 같은 마디 안에서는 원문 줄(BGM·마디 길이·BPM 변화 등)이
-        //     먼저 오고, 편집한 건반 줄이 레인 순서로 뒤따른다.
-        //   * 조건 블록의 줄(제어 줄과 갈래 안의 줄): 원문 순서 그대로 덩어리로 묶는다(GroupConditionalBlocks).
-        var plainLines = new List<(int Measure, int Order, string Text)>();
-        var conditionalLines = new List<(double SourceOrder, int Measure, string Text)>();
+    // 데이터 줄은 두 갈래로 모은다.
+    //   * 조건 밖의 줄: 마디 순서로 정렬한다. 같은 마디 안에서는 원문 줄(BGM·마디 길이·BPM 변화 등)이
+    //     먼저 오고, 편집한 건반 줄이 레인 순서로 뒤따른다.
+    //   * 조건 블록의 줄(제어 줄과 갈래 안의 줄): 원문 순서 그대로 덩어리로 묶는다(GroupConditionalBlocks).
+    private sealed class DataSection
+    {
+        public List<(int Measure, int Order, string Text)> Plain { get; } = new();
+        public List<(double SourceOrder, int Measure, string Text)> Conditional { get; } = new();
 
         // 조건 밖 줄이 원문 몇 번째 줄이었는지. 조건 블록을 어디서 끊을지 가르는 데 쓴다.
-        var plainSourceOrders = new List<int>();
+        public List<int> PlainSourceOrders { get; } = new();
 
+        // 갈래 안에도 마디 길이(02)가 있는 마디의, 조건 밖 마디 길이 줄.
+        public List<BmsRawLine> ContestedLengths { get; } = new();
+    }
+
+    private static void CollectPreservedLines(
+        BmsChart chart, IReadOnlyList<BmsWavItem> wavItems, int keyWidth, string outputDirectory, DataSection data)
+    {
         var listedWavKeys = wavItems.Select(w => w.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         // 마디 길이(02)는 같은 마디에 두 줄이면 나중 줄이 이긴다. 갈래 안에도 있는 마디의 것은 블록과의 앞뒤를 지켜야 한다.
@@ -113,7 +139,6 @@ public static class BmsWriter
             .Where(raw => raw.BranchId > 0 && IsMeasureLengthLine(raw))
             .Select(raw => raw.Measure)
             .ToHashSet();
-        var contestedLengths = new List<BmsRawLine>();
 
         foreach (var raw in chart.PreservedLines)
         {
@@ -125,7 +150,7 @@ public static class BmsWriter
                 // 키음 목록에서 지운 번호는 갈래 안의 정의도 쓰지 않는다. 쓰면 다시 열 때 되살아난다.
                 if (listedWavKeys.Contains(wav.Key))
                 {
-                    conditionalLines.Add((raw.Order, raw.Measure,
+                    data.Conditional.Add((raw.Order, raw.Measure,
                         $"#WAV{wav.Key.PadLeft(keyWidth, '0')} {ResolveOutputPath(wav, outputDirectory)}"));
                 }
                 continue;
@@ -133,18 +158,23 @@ public static class BmsWriter
 
             if (raw.IsControlFlow || raw.BranchId > 0)
             {
-                conditionalLines.Add((raw.Order, raw.Measure, raw.Text));
+                data.Conditional.Add((raw.Order, raw.Measure, raw.Text));
             }
             else
             {
-                plainSourceOrders.Add(raw.Order);
+                data.PlainSourceOrders.Add(raw.Order);
                 if (conditionalLengths.Contains(raw.Measure) && IsMeasureLengthLine(raw))
-                    contestedLengths.Add(raw);
+                    data.ContestedLengths.Add(raw);
                 else
-                    plainLines.Add((raw.Measure, 0, raw.Text));
+                    data.Plain.Add((raw.Measure, 0, raw.Text));
             }
         }
+    }
 
+    private static void CollectNoteLines(BmsChart chart, int keyWidth, DataSection data)
+    {
+        var emptySlot = new string('0', keyWidth);
+        var laneOrder = BuildLaneOrder(chart.Lanes);
         var branchOpeners = BuildBranchOpeners(chart.PreservedLines);
 
         // 자리가 숫자가 아닌 노트(NaN·무한대)는 적을 칸이 없다. 0번 칸으로 보내면 엉뚱한 자리에 노트가 생긴다.
@@ -174,9 +204,9 @@ public static class BmsWriter
             {
                 var text = $"#{measureTag}{group.Key.LaneId}:{string.Concat(slots)}";
                 if (group.Key.BranchId > 0)
-                    conditionalLines.Add((branchOrder, group.Key.Measure, text));
+                    data.Conditional.Add((branchOrder, group.Key.Measure, text));
                 else
-                    plainLines.Add((group.Key.Measure, lIndex, text));
+                    data.Plain.Add((group.Key.Measure, lIndex, text));
             }
 
             if (group.Key.BranchId == 0)
@@ -184,15 +214,18 @@ public static class BmsWriter
                 foreach (var note in notes)
                 {
                     if (note.SourceLineOrder > 0)
-                        plainSourceOrders.Add(note.SourceLineOrder);
+                        data.PlainSourceOrders.Add(note.SourceLineOrder);
                 }
             }
         }
+    }
 
-        var blocks = GroupConditionalBlocks(conditionalLines, plainSourceOrders, contestedLengths).ToList();
-        var dataLines = plainLines
+    private static void AppendDataLines(StringBuilder sb, DataSection data, string nl)
+    {
+        var blocks = GroupConditionalBlocks(data.Conditional, data.PlainSourceOrders, data.ContestedLengths).ToList();
+        var dataLines = data.Plain
             .Select(line => (line.Measure, Order: (double)line.Order, Lines: (IReadOnlyList<string>)new[] { line.Text }))
-            .Concat(contestedLengths.Select(raw => PlaceMeasureLength(raw, blocks)))
+            .Concat(data.ContestedLengths.Select(raw => PlaceMeasureLength(raw, blocks)))
             .Concat(blocks);
 
         // OrderBy 는 안정 정렬이라 순서 값이 같은 원문 줄끼리는 담은 순서가 유지된다.
@@ -201,8 +234,6 @@ public static class BmsWriter
             foreach (var line in entry.Lines)
                 sb.Append(line).Append(nl);
         }
-
-        return sb.ToString();
     }
 
     // 조건 블록 덩어리는 같은 마디의 조건 밖 줄(순서 값 0~100) 뒤에 나간다.

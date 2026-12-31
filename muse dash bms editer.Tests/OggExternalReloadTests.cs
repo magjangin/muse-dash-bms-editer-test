@@ -40,7 +40,7 @@ public sealed class OggExternalReloadTests : IDisposable
         var path = WriteOgg("music.ogg", ShortOggBase64);
         using var vm = new MainWindowViewModel();
 
-        Assert.True(await vm.LoadOggAsync(path), vm.LastErrorMessage);
+        Assert.True(OggLoadResult.Loaded == await vm.LoadOggAsync(path), vm.LastErrorMessage);
         Assert.True(vm.HasOggLoaded);
         Assert.Equal(path, vm.OggFilePath);
         Assert.False(vm.HasExternalOggChange());
@@ -65,7 +65,7 @@ public sealed class OggExternalReloadTests : IDisposable
         var path = WriteOgg("music.ogg", LongOggBase64);
         using var vm = new MainWindowViewModel();
 
-        Assert.True(await vm.LoadOggAsync(path), vm.LastErrorMessage);
+        Assert.True(OggLoadResult.Loaded == await vm.LoadOggAsync(path), vm.LastErrorMessage);
         var originalDuration = vm.OggDurationSeconds;
         Assert.True(originalDuration > 0.5);
 
@@ -77,7 +77,7 @@ public sealed class OggExternalReloadTests : IDisposable
         File.WriteAllBytes(path, Convert.FromBase64String(ShortOggBase64));
         Assert.True(vm.HasExternalOggChange());
 
-        Assert.True(await vm.ReloadOggAsync(preserveCursor: true), vm.LastErrorMessage);
+        Assert.True(OggLoadResult.Loaded == await vm.ReloadOggAsync(preserveCursor: true), vm.LastErrorMessage);
         Assert.True(vm.OggDurationSeconds < originalDuration);
         Assert.False(vm.HasExternalOggChange());
         Assert.True(vm.IsPlaybackCursorVisible);
@@ -90,12 +90,12 @@ public sealed class OggExternalReloadTests : IDisposable
         var path = WriteOgg("music.ogg", LongOggBase64);
         using var vm = new MainWindowViewModel();
 
-        Assert.True(await vm.LoadOggAsync(path), vm.LastErrorMessage);
+        Assert.True(OggLoadResult.Loaded == await vm.LoadOggAsync(path), vm.LastErrorMessage);
         vm.ScrubPreview(0.95);
         Assert.True(vm.PlaybackPositionSeconds > 0.45);
 
         File.WriteAllBytes(path, Convert.FromBase64String(ShortOggBase64));
-        Assert.True(await vm.ReloadOggAsync(preserveCursor: true), vm.LastErrorMessage);
+        Assert.True(OggLoadResult.Loaded == await vm.ReloadOggAsync(preserveCursor: true), vm.LastErrorMessage);
 
         Assert.True(vm.PlaybackPositionSeconds <= vm.OggDurationSeconds);
         Assert.True(vm.IsPlaybackCursorVisible);
@@ -107,13 +107,13 @@ public sealed class OggExternalReloadTests : IDisposable
         var path = WriteOgg("music.ogg", ShortOggBase64);
         using var vm = new MainWindowViewModel();
 
-        Assert.True(await vm.LoadOggAsync(path), vm.LastErrorMessage);
+        Assert.True(OggLoadResult.Loaded == await vm.LoadOggAsync(path), vm.LastErrorMessage);
         var prevDuration = vm.OggDurationSeconds;
         var prevPeaks = vm.OggPeaks;
 
         File.WriteAllText(path, "not a valid ogg file");
 
-        Assert.False(await vm.ReloadOggAsync(preserveCursor: true));
+        Assert.Equal(OggLoadResult.Failed, await vm.ReloadOggAsync(preserveCursor: true));
         Assert.NotNull(vm.LastErrorMessage);
         Assert.Equal(prevDuration, vm.OggDurationSeconds);
         Assert.Same(prevPeaks, vm.OggPeaks);
@@ -126,13 +126,54 @@ public sealed class OggExternalReloadTests : IDisposable
         var path = WriteOgg("music.ogg", ShortOggBase64);
         using var vm = new MainWindowViewModel();
 
-        Assert.True(await vm.LoadOggAsync(path), vm.LastErrorMessage);
+        Assert.True(OggLoadResult.Loaded == await vm.LoadOggAsync(path), vm.LastErrorMessage);
         vm.ClearAudio();
 
         Assert.False(vm.HasOggLoaded);
         Assert.Null(vm.OggFilePath);
         Assert.Null(vm.OggFileName);
         Assert.False(vm.HasExternalOggChange());
-        Assert.False(await vm.ReloadOggAsync());
+        Assert.Equal(OggLoadResult.Failed, await vm.ReloadOggAsync());
+    }
+
+    // 읽는 사이 음원을 비우거나 다른 문서를 열면 그 결과는 버려진다. 실패가 아니므로 화면이 실패 창을 띄우면 안 된다.
+    // 예전에는 둘 다 false 라서, 곡을 연달아 열면 이유가 빈 "열지 못했습니다" 창이 떴다.
+    [Fact]
+    public async Task 읽는_사이_음원을_비우면_실패가_아니라_밀려난_것으로_알린다()
+    {
+        var path = WriteOgg("music.ogg", LongOggBase64);
+        using var vm = new MainWindowViewModel();
+
+        var loading = vm.LoadOggAsync(path);
+        vm.ClearAudio();
+
+        Assert.Equal(OggLoadResult.Superseded, await loading);
+        Assert.Null(vm.LastErrorMessage);
+        Assert.False(vm.HasOggLoaded);
+    }
+
+    [Fact]
+    public async Task 읽지_못하는_파일도_그_사이_밀려났으면_실패로_알리지_않는다()
+    {
+        var broken = Path.Combine(_root, "broken.ogg");
+        File.WriteAllText(broken, "not a valid ogg file");
+        using var vm = new MainWindowViewModel();
+
+        var loading = vm.LoadOggAsync(broken);
+        vm.ClearAudio();
+
+        Assert.Equal(OggLoadResult.Superseded, await loading);
+        Assert.Null(vm.LastErrorMessage);
+    }
+
+    [Fact]
+    public async Task 새_문서를_열_때마다_문서_번호가_늘어난다()
+    {
+        using var vm = new MainWindowViewModel();
+        var before = vm.DocumentGeneration;
+
+        await vm.NewFileCommand.ExecuteAsync(null);
+
+        Assert.True(vm.DocumentGeneration > before);
     }
 }

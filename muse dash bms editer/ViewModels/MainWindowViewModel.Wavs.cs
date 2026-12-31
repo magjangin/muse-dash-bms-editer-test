@@ -60,8 +60,8 @@ public sealed partial class MainWindowViewModel
         catch (Exception ex)
         {
             System.Diagnostics.Debug.WriteLine($"노트 그림 읽기 실패: {ex.Message}");
-            if (generation == _noteIconGeneration && !_disposed)
-                DisposeRetiredNoteIconCatalogs();
+            // 물러난 그림은 여기서 닫지 않는다. 새 그림이 못 왔으니 화면은 아직 그 그림을 그리고 있다.
+            // 다음에 읽기가 되거나 창을 닫을 때 같이 닫힌다.
             return;
         }
 

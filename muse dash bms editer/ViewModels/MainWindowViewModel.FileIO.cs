@@ -9,8 +9,24 @@ using bms_editer.Services;
 
 namespace bms_editer.ViewModels;
 
+// 음원 로딩의 결과.
+public enum OggLoadResult
+{
+    Loaded,
+
+    // 읽지 못했다. 이유는 LastErrorMessage 에 있다.
+    Failed,
+
+    // 읽는 동안 다른 문서를 열었거나 다른 음원을 골라서 결과를 버렸다. 알릴 것이 없다.
+    Superseded,
+}
+
 public sealed partial class MainWindowViewModel
 {
+    // 지금 문서가 몇 번째로 연 문서인지. 열기·새로 만들기·복구마다 늘어난다.
+    // 오래 걸리는 음원 로딩이 끝났을 때, 그 사이 다른 문서로 바뀌었는지 가리는 데 쓴다.
+    public int DocumentGeneration { get; private set; }
+
     // 마지막 열기/저장이 실패한 이유. 성공하면 null.
     public string? LastErrorMessage { get; private set; }
 
@@ -40,7 +56,7 @@ public sealed partial class MainWindowViewModel
     //
     // 예전에는 catch 가 _audioPlayer(= 기존 플레이어)를 Dispose 하고 파형·길이를 0/null 로
     // 밀어버렸다. 새로 고른 파일이 깨졌을 뿐인데 멀쩡하던 파형과 재생이 같이 사라졌다.
-    public async Task<bool> LoadOggAsync(string filePath, bool preserveCursor = false)
+    public async Task<OggLoadResult> LoadOggAsync(string filePath, bool preserveCursor = false)
     {
         OggWaveform waveform;
         OggAudioPlayer audioPlayer;
@@ -80,10 +96,12 @@ public sealed partial class MainWindowViewModel
         }
         catch (Exception ex)
         {
-            if (generation == _oggLoadGeneration && !_disposed)
-                LastErrorMessage = ex.Message;
             System.Diagnostics.Debug.WriteLine($"OGG 로드 실패: {ex.Message}");
-            return false;
+            if (generation != _oggLoadGeneration || _disposed)
+                return OggLoadResult.Superseded;
+
+            LastErrorMessage = ex.Message;
+            return OggLoadResult.Failed;
         }
         finally
         {
@@ -95,7 +113,7 @@ public sealed partial class MainWindowViewModel
         if (generation != _oggLoadGeneration || _disposed)
         {
             audioPlayer.Dispose();
-            return false;
+            return OggLoadResult.Superseded;
         }
 
         var prevPosition = PlaybackPositionSeconds;
@@ -121,17 +139,17 @@ public sealed partial class MainWindowViewModel
 
         UpdateMeasureCountFromAudio();
         LastErrorMessage = null;
-        return true;
+        return OggLoadResult.Loaded;
     }
 
     // 현재 열려 있는 OGG 음원을 다시 불러와 파형·BPM·재생 버퍼를 갱신한다.
     // 기본으로 현재 재생 커서 위치를 보존해 작업 흐름이 끊기지 않게 한다.
-    public Task<bool> ReloadOggAsync(bool preserveCursor = true)
+    public Task<OggLoadResult> ReloadOggAsync(bool preserveCursor = true)
     {
         if (string.IsNullOrWhiteSpace(OggFilePath))
         {
             LastErrorMessage = "다시 불러올 OGG 파일이 없습니다.";
-            return Task.FromResult(false);
+            return Task.FromResult(OggLoadResult.Failed);
         }
 
         return LoadOggAsync(OggFilePath, preserveCursor);
@@ -190,6 +208,9 @@ public sealed partial class MainWindowViewModel
     // 차트/키음/헤더 등 문서 상태를 초기 상태로 되돌린다. (배경 음원·비디오는 대상 아님)
     private void ResetDocumentState(bool notify = true)
     {
+        // 앞 문서를 위해 읽고 있던 음원·영상은 이제 이 문서의 것이 아니다.
+        DocumentGeneration++;
+
         Chart.Clear();
         WavList.Clear();
         SelectedWavItem = null;
