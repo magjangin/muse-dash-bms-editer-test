@@ -141,9 +141,16 @@ public sealed partial class MainWindowViewModel
         var audioPath = FolderMedia.FindBestFile(folder, FolderMedia.AudioExtensions);
         if (audioPath is not null)
         {
-            if (await LoadOggAsync(audioPath))
+            var document = DocumentGeneration;
+            var loaded = await LoadOggAsync(audioPath);
+
+            // 음원을 읽는 사이 다른 문서를 열었으면 이 폴더의 영상도 붙이지 않는다. 뒤에 연 곡의 영상을 덮어쓴다.
+            if (document != DocumentGeneration)
+                return (null, null, null);
+
+            if (loaded == OggLoadResult.Loaded)
                 audio = Path.GetFileName(audioPath);
-            else
+            else if (loaded == OggLoadResult.Failed)
                 warning = $"음원 {Path.GetFileName(audioPath)} 을(를) 열지 못했습니다. {LastErrorMessage}";
         }
         else
@@ -232,6 +239,7 @@ public sealed partial class MainWindowViewModel
             Chart.Notes.AddRange(result.Notes);
 
             // 새 건반 BMS 로 문서를 갈아끼웠으므로 이전 차트 경로 연결을 끊어 Ctrl+S 실덮어쓰기를 방지한다.
+            DocumentGeneration++;
             CurrentFilePath = null;
             _fileStamp = null;
             _externalChangeNotified = null;

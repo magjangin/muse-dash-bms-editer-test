@@ -47,7 +47,7 @@ public partial class MainWindow
                     return;
 
                 // 실패해도 이미 물려 있던 음원은 그대로 남는다. 사유만 알려준다.
-                if (!await vm.LoadOggAsync(path))
+                if (await vm.LoadOggAsync(path) == OggLoadResult.Failed)
                     await ConfirmWindow.ShowMessageAsync(this, $"OGG를 불러오지 못했습니다.\n\n{vm.LastErrorMessage}", "OGG 로드 실패");
             }
             catch (Exception ex)
@@ -68,7 +68,7 @@ public partial class MainWindow
             _isFileDialogOpen = true;
             try
             {
-                if (!await vm.ReloadOggAsync(preserveCursor: true) && !_isClosed)
+                if (await vm.ReloadOggAsync(preserveCursor: true) == OggLoadResult.Failed && !_isClosed)
                     await ConfirmWindow.ShowMessageAsync(this, $"OGG를 다시 불러오지 못했습니다.\n\n{vm.LastErrorMessage}", "OGG 재로드 실패");
             }
             catch (Exception ex)
@@ -509,14 +509,19 @@ public partial class MainWindow
             bool loadAudio = true,
             bool loadVideo = true)
         {
+            var document = vm.DocumentGeneration;
             if (loadAudio)
             {
                 var oggPath = FolderMedia.FindBestFile(folderPath, FolderMedia.AudioExtensions);
                 if (oggPath is null)
                     vm.ClearAudio();
-                else if (!await vm.LoadOggAsync(oggPath))
+                else if (await vm.LoadOggAsync(oggPath) == OggLoadResult.Failed)
                     await ConfirmWindow.ShowMessageAsync(this, $"OGG를 불러오지 못했습니다.\n\n{vm.LastErrorMessage}", "OGG 로드 실패");
             }
+
+            // 음원을 읽는 사이 다른 문서를 열었으면 이 폴더의 영상도 붙이지 않는다. 뒤에 연 곡의 영상을 덮어쓴다.
+            if (_isClosed || document != vm.DocumentGeneration)
+                return;
 
             if (loadVideo)
             {

@@ -127,11 +127,7 @@ public static partial class BmsParser
 
         var chart = new BmsChart { NewLine = newLine };
         var wavItems = new List<BmsWavItem>();
-        var internedCodes = new Dictionary<string, string>(StringComparer.Ordinal);
-        var internLookup = internedCodes.GetAlternateLookup<ReadOnlySpan<char>>();
         media ??= new MediaLookup(directory);
-
-        var maxMeasure = 0;
 
         // 1단계: WAV 정의 및 기본 메타데이터 수집 (BmsParser.Headers.cs)
         var headers = new HeaderReader(chart, wavItems, media);
@@ -150,150 +146,14 @@ public static partial class BmsParser
         }
 
         headers.ApplyConditionalFallbacks();
-        var has3DigitWav = headers.Has3DigitWav;
 
-        // 2단계: 채보 데이터(노트) 및 제어문 파싱
-        var currentMeasure = 0;
-        var branches = new BranchTracker();
-
+        // 2단계: 채보 데이터(노트) 및 제어문 파싱 (BmsParser.Data.cs)
+        var data = new DataReader(chart, headers);
         for (var lineIndex = 0; lineIndex < rawLines.Length; lineIndex++)
-        {
-            var rawLine = rawLines[lineIndex];
-            var line = rawLine.Trim();
-            if (string.IsNullOrEmpty(line))
-                continue;
+            data.Read(rawLines[lineIndex].Trim(), lineIndex);
 
-            // '#' 로 시작하지 않는 줄은 주석이다(`*----` 같은 구분선이 흔하다).
-            // 예전에는 원문 보존 대상에서 빠져 저장할 때 통째로 사라졌다.
-            if (!line.StartsWith('#'))
-            {
-                chart.PreservedLines.Add(new BmsRawLine
-                {
-                    Text = line,
-                    Measure = branches.Current > 0 ? currentMeasure : -1,
-                    Order = lineIndex,
-                    BranchId = branches.Current,
-                });
-                continue;
-            }
-
-            var dataMatch = DataRegex().Match(line);
-
-            // 숫자가 int 범위나 허용 마디 상한(9999)을 넘는 마디 번호. 줄 하나 때문에 파일 전체를 못 여는 일이 없게 보존줄로 넘긴다.
-            var measureNum = 0;
-            if (!dataMatch.Success || !int.TryParse(dataMatch.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out measureNum) || measureNum > MaxMeasureNumber)
-            {
-                // 갈래를 나누는 제어 줄
-                if (branches.TryAdvance(line))
-                {
-                    chart.HasConditionalBlocks = true;
-                    chart.PreservedLines.Add(new BmsRawLine
-                    {
-                        Text = line,
-                        Measure = currentMeasure,
-                        Order = lineIndex,
-                        BranchId = branches.Current,
-                        IsControlFlow = true,
-                    });
-                    continue;
-                }
-
-                // 데이터 줄도 아니고 1단계에서 읽어간 헤더도 아니면 에디터가 모르는 줄이다.
-                // 조건 분기(#IF~#ENDIF) 안의 확장 줄은 분기 소속을 유지해 호이스팅을 막는다.
-                //
-                // 갈래 안의 헤더는 1단계에서 읽어간 것이라도 원문을 그 자리에 보관한다. 예전에는 #IF 안의
-                // #WAV·#TITLE·#BPM 이 저장할 때 블록 밖으로 옮겨지고 같은 번호는 마지막 갈래 것만 남아,
-                // 갈래마다 다른 키음을 쓰는 차트가 열었다 저장만 해도 망가졌다(v0.2.20).
-                if (branches.Current > 0 || !IsConsumedHeader(line))
-                {
-                    chart.PreservedLines.Add(new BmsRawLine
-                    {
-                        Text = line,
-                        Measure = branches.Current > 0 ? currentMeasure : -1,
-                        Order = lineIndex,
-                        BranchId = branches.Current,
-                        Wav = headers.GetConditionalWav(lineIndex),
-                    });
-                }
-                continue;
-            }
-
-            var channel = dataMatch.Groups[2].Value; // 예: "11", "12" ...
-            var dataStr = dataMatch.Groups[3].Value.Trim();
-            currentMeasure = measureNum;
-
-            // 편집 대상은 1P 건반 채널(16-11-12-13-14-15-18)뿐이다.
-            // 나머지(BGM·마디 길이·BPM 변화·STOP·BGA·롱노트·2P 등)는 원문 그대로 보관한다.
-            if (!SupportedChannels.Contains(channel))
-            {
-                chart.PreservedLines.Add(new BmsRawLine
-                {
-                    Text = line,
-                    Measure = measureNum,
-                    Order = lineIndex,
-                    BranchId = branches.Current,
-                });
-
-                // 건반이 없는 뒷마디까지 그리드가 이어지도록 마디 수에도 반영한다.
-                maxMeasure = Math.Max(maxMeasure, measureNum);
-
-                // 편집 대상은 아니지만 격자·재생 시각을 맞추려면 읽어는 둬야 하는 채널들.
-                // 원문 보존은 위에서 이미 했으므로 저장에는 영향이 없다.
-                ReadTimingChannel(chart, measureNum, channel, dataStr);
-                continue;
-            }
-
-            maxMeasure = Math.Max(maxMeasure, measureNum);
-
-            // 데이터에 영숫자 아닌 글자가 섞인 줄(#00113:0101 뒤에 붙은 글, 01 02 처럼 띄어 쓴 데이터)은
-            // 노트로 읽지 않고 원문 그대로 둔다. 예전에는 두 자리씩 잘라 "0 " 같은 번호의 노트를 만들어서,
-            // 저장하면 그 노트가 다시 써지고 마지막 글자까지 잘려 원래 노트가 사라졌다.
-            // 원문 그대로 두면 게임이 그 줄을 읽는 방식도 바뀌지 않는다.
-            if (!IsPlainData(dataStr))
-            {
-                chart.PreservedLines.Add(new BmsRawLine
-                {
-                    Text = line,
-                    Measure = measureNum,
-                    Order = lineIndex,
-                    BranchId = branches.Current,
-                });
-                continue;
-            }
-
-            // 데이터 자르기 단위 크기 결정 (2자리 또는 3자리)
-            var chunkSize = DetermineChunkSize(dataStr, has3DigitWav, headers.Has2DigitWav, chart.WavTable);
-
-            // 끝에 남는 자투리(칸 하나가 못 되는 글자)는 버린다. 칸 수는 꽉 찬 칸만 센다.
-            //
-            // 예전에는 칸마다 문자열을 잘라 목록에 담은 뒤 빈 칸("00")을 걸렀다. 데이터 줄은 대부분
-            // 빈 칸이라, 큰 차트를 열 때 버릴 문자열만 수십만 개 만들었다. 이제 노트가 있는 칸만 자른다.
-            var totalChunks = dataStr.Length / chunkSize;
-            for (var index = 0; index < totalChunks; index++)
-            {
-                var slot = dataStr.AsSpan(index * chunkSize, chunkSize);
-
-                // 빈 데이터("00", "000") 건너뛰기
-                if (!slot.ContainsAnyExcept('0')) continue;
-
-                var code = InternUpperCode(slot, internLookup);
-                var position = (double)index / totalChunks;
-                chart.Notes.Add(new BmsNote
-                {
-                    Measure = measureNum,
-                    LaneId = channel,
-                    Position = position,
-                    WavKey = code,
-                    Type = NoteType.Normal,
-                    BranchId = branches.Current,
-                    SourceLineOrder = lineIndex,
-                });
-            }
-        }
-
-        var measureCount = Math.Max(32, maxMeasure + 1);
         chart.Header.Bpm = headers.Bpm ?? 120.0;
-        chart.MeasureCount = measureCount;
+        chart.MeasureCount = Math.Max(32, data.MaxMeasure + 1);
         return new BmsParseResult(chart, wavItems, encoding);
     }
 
